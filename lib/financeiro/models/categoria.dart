@@ -1,0 +1,155 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+enum TipoCategoria { receita, despesa }
+
+class Categoria {
+  final String id;
+  final String nome;
+  final TipoCategoria tipo;
+  final String cor; // hex: '#FF5733'
+  final String icone; // emoji: '🍕'
+  final int ordem; // pra ordenar na UI
+
+  Categoria({
+    required this.id,
+    required this.nome,
+    required this.tipo,
+    required this.cor,
+    required this.icone,
+    required this.ordem,
+  });
+
+  factory Categoria.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return Categoria(
+      id: doc.id,
+      nome: data['nome'] ?? '',
+      tipo: TipoCategoria.values.firstWhere(
+        (e) => e.name == (data['tipo'] ?? 'despesa'),
+        orElse: () => TipoCategoria.despesa,
+      ),
+      cor: data['cor'] ?? '#1F77E5',
+      icone: data['icone'] ?? '📊',
+      ordem: data['ordem'] ?? 0,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'nome': nome,
+    'tipo': tipo.name,
+    'cor': cor,
+    'icone': icone,
+    'ordem': ordem,
+  };
+}
+
+/// Categorias padrão para pré-popular
+final categoriasReceitaPadrao = [
+  Categoria(
+    id: 'salario',
+    nome: 'Salário',
+    tipo: TipoCategoria.receita,
+    cor: '#22C55E',
+    icone: '💰',
+    ordem: 1,
+  ),
+  Categoria(
+    id: 'freelance',
+    nome: 'Freelance',
+    tipo: TipoCategoria.receita,
+    cor: '#3B82F6',
+    icone: '💻',
+    ordem: 2,
+  ),
+  Categoria(
+    id: 'bonus',
+    nome: 'Bônus/Prêmio',
+    tipo: TipoCategoria.receita,
+    cor: '#F59E0B',
+    icone: '🎁',
+    ordem: 3,
+  ),
+  Categoria(
+    id: 'outro_receita',
+    nome: 'Outro',
+    tipo: TipoCategoria.receita,
+    cor: '#8B5CF6',
+    icone: '➕',
+    ordem: 99,
+  ),
+];
+
+final categoriasDespesaPadrao = [
+  Categoria(
+    id: 'alimentacao',
+    nome: 'Alimentação',
+    tipo: TipoCategoria.despesa,
+    cor: '#F97316',
+    icone: '🍕',
+    ordem: 1,
+  ),
+  Categoria(
+    id: 'transporte',
+    nome: 'Transporte',
+    tipo: TipoCategoria.despesa,
+    cor: '#EF4444',
+    icone: '🚗',
+    ordem: 2,
+  ),
+  Categoria(
+    id: 'habitacao',
+    nome: 'Habitação',
+    tipo: TipoCategoria.despesa,
+    cor: '#EC4899',
+    icone: '🏠',
+    ordem: 3,
+  ),
+  Categoria(
+    id: 'saude',
+    nome: 'Saúde',
+    tipo: TipoCategoria.despesa,
+    cor: '#06B6D4',
+    icone: '⚕️',
+    ordem: 4,
+  ),
+  Categoria(
+    id: 'educacao',
+    nome: 'Educação',
+    tipo: TipoCategoria.despesa,
+    cor: '#3B82F6',
+    icone: '📚',
+    ordem: 5,
+  ),
+  Categoria(
+    id: 'lazer',
+    nome: 'Lazer',
+    tipo: TipoCategoria.despesa,
+    cor: '#A855F7',
+    icone: '🎮',
+    ordem: 6,
+  ),
+  Categoria(
+    id: 'servicos',
+    nome: 'Serviços',
+    tipo: TipoCategoria.despesa,
+    cor: '#14B8A6',
+    icone: '🔧',
+    ordem: 7,
+  ),
+  Categoria(
+    id: 'compras',
+    nome: 'Compras',
+    tipo: TipoCategoria.despesa,
+    cor: '#06B6D4',
+    icone: '🛍️',
+    ordem: 8,
+  ),
+  Categoria(
+    id: 'outro_despesa',
+    nome: 'Outro',
+    tipo: TipoCategoria.despesa,
+    cor: '#6B7280',
+    icone: '➖',
+    ordem: 99,
+  ),
+];
