@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-`meu_dindin` is a personal-finance Flutter app (Dart SDK `^3.13.3`) backed by Firebase Auth + Cloud Firestore (project `meu-dindin-c53bd`). Domain code, identifiers, comments, and UI strings are in **Portuguese** (lançamento = transaction, categoria, meta = savings goal); keep that when adding code. The git repo has no commits yet (branch `master`; PR base branch is `main`).
+`meu_dindin` is a personal-finance Flutter app (Dart SDK `^3.13.3`) backed by Firebase Auth + Cloud Firestore (project `meu-dindin-c53bd`). Domain code, identifiers, comments, and UI strings are in **Portuguese** (lançamento = transaction, categoria, meta = savings goal); keep that when adding code. The default branch is `main`; `origin` is a private GitHub repo (`MEU_DINDIN`). Pushing from a terminal needs an interactive GitHub login (Git Credential Manager), so the user usually pushes through GitHub Desktop.
 
 ## Commands
 
