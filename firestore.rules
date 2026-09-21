@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cada usuário (inclusive anônimo) só acessa os próprios dados em
+    // users/{uid}/... (lancamentos, categorias, ...). Todo o resto é negado.
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
