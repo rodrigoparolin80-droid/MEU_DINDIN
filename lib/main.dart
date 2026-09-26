@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'auth/services/auth_service.dart';
 import 'auth/screens/login_screen.dart';
-import 'dashboard/screens/dashboard_screen.dart';
+import 'app/app_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,9 +51,9 @@ class RootPage extends StatelessWidget {
           );
         }
 
-        // Se tá autenticado → dashboard
+        // Se tá autenticado → app
         if (snapshot.hasData && snapshot.data != null) {
-          return DashboardScreen();
+          return AppShell();
         }
 
         // Se não → login

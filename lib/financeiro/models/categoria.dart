@@ -41,6 +41,23 @@ class Categoria {
     'icone': icone,
     'ordem': ordem,
   };
+
+  /// Cria uma cópia com campos alterados
+  Categoria copyWith({
+    String? nome,
+    String? cor,
+    String? icone,
+    int? ordem,
+  }) {
+    return Categoria(
+      id: id,
+      nome: nome ?? this.nome,
+      tipo: tipo,
+      cor: cor ?? this.cor,
+      icone: icone ?? this.icone,
+      ordem: ordem ?? this.ordem,
+    );
+  }
 }
 
 /// Categorias padrão para pré-popular
@@ -77,6 +94,7 @@ final categoriasReceitaPadrao = [
     icone: '➕',
     ordem: 99,
   ),
+  categoriaResgateCaixinha,
 ];
 
 final categoriasDespesaPadrao = [
@@ -152,4 +170,27 @@ final categoriasDespesaPadrao = [
     icone: '➖',
     ordem: 99,
   ),
+  categoriaAporteCaixinha,
 ];
+
+/// Categorias auxiliares usadas pelas Caixinhas (aportar/resgatar), criadas
+/// sob demanda por `CategoriaService.garantirCategoria` pra quem já tinha
+/// conta antes dessa categoria existir (além de já nascerem no cadastro
+/// padrão acima, pra contas novas).
+final categoriaAporteCaixinha = Categoria(
+  id: 'aporte_caixinha',
+  nome: 'Caixinhas',
+  tipo: TipoCategoria.despesa,
+  cor: '#0EA5E9',
+  icone: '🐷',
+  ordem: 50,
+);
+
+final categoriaResgateCaixinha = Categoria(
+  id: 'resgate_caixinha',
+  nome: 'Resgate de caixinha',
+  tipo: TipoCategoria.receita,
+  cor: '#0EA5E9',
+  icone: '🐷',
+  ordem: 50,
+);

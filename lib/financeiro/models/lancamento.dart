@@ -12,6 +12,13 @@ class Lancamento {
   final List<String> tags;
   final DateTime criadoEm;
 
+  /// Preenchido só nos lançamentos gerados por aporte/resgate de uma
+  /// caixinha (veja CaixinhaService). Permite ao Painel mostrar o nome
+  /// *atual* da caixinha, mesmo que ela tenha sido renomeada depois —
+  /// [descricao] fica congelado com o texto de quando o lançamento foi
+  /// criado, mas isso aqui aponta pro registro vivo.
+  final String? caixinhaId;
+
   Lancamento({
     required this.id,
     required this.data,
@@ -21,6 +28,7 @@ class Lancamento {
     required this.descricao,
     this.tags = const [],
     required this.criadoEm,
+    this.caixinhaId,
   });
 
   /// Cria um novo lançamento sem ID (pra inserir no Firestore)
@@ -31,6 +39,7 @@ class Lancamento {
     required TipoLancamento tipo,
     required String descricao,
     List<String> tags = const [],
+    String? caixinhaId,
   }) {
     final agora = DateTime.now();
     return Lancamento(
@@ -42,6 +51,7 @@ class Lancamento {
       descricao: descricao,
       tags: tags,
       criadoEm: agora,
+      caixinhaId: caixinhaId,
     );
   }
 
@@ -59,6 +69,7 @@ class Lancamento {
       descricao: data['descricao'] ?? '',
       tags: List<String>.from(data['tags'] ?? []),
       criadoEm: (data['criadoEm'] as Timestamp).toDate(),
+      caixinhaId: data['caixinhaId'],
     );
   }
 
@@ -70,6 +81,7 @@ class Lancamento {
     'descricao': descricao,
     'tags': tags,
     'criadoEm': Timestamp.fromDate(criadoEm),
+    'caixinhaId': caixinhaId,
   };
 
   /// Cria uma cópia com campos alterados
@@ -82,6 +94,7 @@ class Lancamento {
     String? descricao,
     List<String>? tags,
     DateTime? criadoEm,
+    String? caixinhaId,
   }) {
     return Lancamento(
       id: id ?? this.id,
@@ -92,6 +105,7 @@ class Lancamento {
       descricao: descricao ?? this.descricao,
       tags: tags ?? this.tags,
       criadoEm: criadoEm ?? this.criadoEm,
+      caixinhaId: caixinhaId ?? this.caixinhaId,
     );
   }
 }

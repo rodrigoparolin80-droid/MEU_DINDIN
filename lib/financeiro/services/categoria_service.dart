@@ -14,6 +14,35 @@ class CategoriaService {
 
   String get _userId => _auth.usuarioId ?? '';
 
+  /// Gera um novo ID pra uma categoria criada pelo usuário (as categorias
+  /// padrão usam um slug fixo como ID; as criadas manualmente usam um ID
+  /// novo do Firestore).
+  String gerarId() {
+    return _db
+        .collection('users')
+        .doc(_userId)
+        .collection('categorias')
+        .doc()
+        .id;
+  }
+
+  /// Garante que uma categoria específica exista, sem sobrescrever se já
+  /// existir (diferente do seed padrão, que usa merge). Usado por outras
+  /// features (ex: Caixinhas) pra criar sob demanda uma categoria auxiliar
+  /// pra quem já tinha conta antes dela existir.
+  Future<void> garantirCategoria(Categoria categoria) async {
+    final doc = _db
+        .collection('users')
+        .doc(_userId)
+        .collection('categorias')
+        .doc(categoria.id);
+
+    final snapshot = await doc.get();
+    if (!snapshot.exists) {
+      await doc.set(categoria.toMap());
+    }
+  }
+
   /// Cria as categorias padrão quando o usuário faz login pela primeira vez
   Future<void> criarCategoriasReceitaPadrao() async {
     final userId = _userId;
