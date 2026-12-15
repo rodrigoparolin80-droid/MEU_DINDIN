@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../financeiro/models/lancamento.dart';
 import '../../financeiro/screens/lancamento_form_screen.dart';
+import '../../financeiro/services/lancamento_service.dart';
 import '../models/lancamento_fixo.dart';
 import '../services/lancamento_fixo_service.dart';
 import 'lancamento_fixo_form_screen.dart';
@@ -20,6 +21,37 @@ class LancamentosFixosScreen extends StatefulWidget {
 
 class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
   final _lancamentoFixoService = LancamentoFixoService();
+  final _lancamentoService = LancamentoService();
+
+  /// Lançamentos do mês atual: dizem quais contas fixas já foram lançadas.
+  late final Stream<List<Lancamento>> _lancamentosDoMes;
+
+  /// Média dos últimos lançamentos de cada conta (id do cadastro -> média).
+  Map<String, double> _medias = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final agora = DateTime.now();
+    _lancamentosDoMes = _lancamentoService.lancamentosDoMesStream(
+      '${agora.year}-${agora.month.toString().padLeft(2, '0')}',
+    );
+    _carregarMedias();
+  }
+
+  Future<void> _carregarMedias() async {
+    try {
+      final medias = await _lancamentoFixoService.mediasPorFixo();
+      if (mounted) setState(() => _medias = medias);
+    } catch (_) {
+      // sem a média, a tela mostra o valor de referência
+    }
+  }
+
+  /// Valor mostrado/sugerido: média dos últimos lançamentos nas contas
+  /// variáveis que já têm histórico; senão o valor de referência.
+  double _estimativa(LancamentoFixo item) =>
+      item.valorVariavel ? (_medias[item.id] ?? item.valor) : item.valor;
 
   bool get _ehReceita => widget.tipo == TipoLancamento.receita;
 
@@ -45,9 +77,9 @@ class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
   /// Abre o formulário de lançamento já preenchido com os dados do
   /// cadastro fixo, pra registrar o valor real deste mês (útil pra contas
   /// de valor variável, tipo água e luz).
-  Future<void> _lancarEsteMes(LancamentoFixo lancamentoFixo) {
+  Future<void> _lancarEsteMes(LancamentoFixo lancamentoFixo) async {
     final agora = DateTime.now();
-    return Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => LancamentoFormScreen(
           dataInicial: DateTime(
@@ -55,10 +87,12 @@ class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
             agora.month,
             lancamentoFixo.diaDoMes.clamp(1, 28),
           ),
-          origemFixo: lancamentoFixo,
+          origemFixo:
+              lancamentoFixo.copyWith(valor: _estimativa(lancamentoFixo)),
         ),
       ),
     );
+    _carregarMedias();
   }
 
   Future<void> _confirmarExclusao(LancamentoFixo lancamentoFixo) async {
@@ -135,23 +169,46 @@ class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
             );
           }
 
-          return ListView.builder(
+          return StreamBuilder<List<Lancamento>>(
+            stream: _lancamentosDoMes,
+            builder: (context, mesSnapshot) {
+              // quanto já foi lançado neste mês em cada conta fixa
+              final lancadoPorFixo = <String, double>{};
+              for (final l in mesSnapshot.data ?? <Lancamento>[]) {
+                final fixoId = l.fixoId;
+                if (fixoId != null) {
+                  lancadoPorFixo[fixoId] = (lancadoPorFixo[fixoId] ?? 0) + l.valor;
+                }
+              }
+
+              return ListView.builder(
             padding: EdgeInsets.all(8),
             itemCount: itens.length,
             itemBuilder: (context, i) {
               final item = itens[i];
+              final lancado = lancadoPorFixo[item.id];
+              final aproximado = item.valorVariavel && lancado == null;
               return Card(
                 margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                 child: ListTile(
                   leading: Icon(Icons.repeat, color: cor),
                   title: Text(item.nome),
-                  subtitle: Text('Todo dia ${item.diaDoMes}'),
+                  subtitle: Text(
+                    lancado != null
+                        ? 'Todo dia ${item.diaDoMes} · ✔ lançado neste mês'
+                        : 'Todo dia ${item.diaDoMes} · pendente'
+                            '${item.valorVariavel ? ' · valor varia' : ''}',
+                    style: TextStyle(
+                      color: lancado != null ? Colors.green : null,
+                    ),
+                  ),
                   onTap: () => _abrirFormulario(existente: item),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _formatarMoeda(item.valor),
+                        '${aproximado ? '≈ ' : ''}'
+                        '${_formatarMoeda(lancado ?? _estimativa(item))}',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       IconButton(
@@ -167,6 +224,8 @@ class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
                     ],
                   ),
                 ),
+              );
+            },
               );
             },
           );

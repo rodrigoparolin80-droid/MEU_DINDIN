@@ -1,6 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
 import '../models/categoria.dart';
 import '../../auth/services/auth_service.dart';
+import '../../config/supabase_config.dart';
+import '../../shared/erro_app.dart';
 
 class CategoriaService {
   static final instance = CategoriaService._internal();
@@ -9,135 +12,108 @@ class CategoriaService {
 
   CategoriaService._internal();
 
-  final _db = FirebaseFirestore.instance;
   final _auth = AuthService();
+
+  static const _tabela = 'categorias';
 
   String get _userId => _auth.usuarioId ?? '';
 
   /// Gera um novo ID pra uma categoria criada pelo usuário (as categorias
   /// padrão usam um slug fixo como ID; as criadas manualmente usam um ID
-  /// novo do Firestore).
+  /// aleatório gerado aqui).
   String gerarId() {
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('categorias')
-        .doc()
-        .id;
+    const alfabeto = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final sorteio = Random.secure();
+    final sufixo = List.generate(
+      16,
+      (_) => alfabeto[sorteio.nextInt(alfabeto.length)],
+    ).join();
+    return 'c_$sufixo';
   }
+
+  Map<String, dynamic> _linha(Categoria c, String userId) => {
+        ...c.toMap(),
+        'id': c.id,
+        'user_id': userId,
+      };
 
   /// Garante que uma categoria específica exista, sem sobrescrever se já
-  /// existir (diferente do seed padrão, que usa merge). Usado por outras
-  /// features (ex: Caixinhas) pra criar sob demanda uma categoria auxiliar
-  /// pra quem já tinha conta antes dela existir.
+  /// existir. Usado por outras features (ex: Caixinhas) pra criar sob demanda
+  /// uma categoria auxiliar pra quem já tinha conta antes dela existir.
+  /// (As funções SQL de caixinha também fazem isso sozinhas.)
   Future<void> garantirCategoria(Categoria categoria) async {
-    final doc = _db
-        .collection('users')
-        .doc(_userId)
-        .collection('categorias')
-        .doc(categoria.id);
-
-    final snapshot = await doc.get();
-    if (!snapshot.exists) {
-      await doc.set(categoria.toMap());
-    }
-  }
-
-  /// Cria as categorias padrão quando o usuário faz login pela primeira vez
-  Future<void> criarCategoriasReceitaPadrao() async {
     final userId = _userId;
     if (userId.isEmpty) return;
 
     try {
-      for (var cat in categoriasReceitaPadrao) {
-        await _db
-            .collection('users')
-            .doc(userId)
-            .collection('categorias')
-            .doc(cat.id)
-            .set(cat.toMap(), SetOptions(merge: true));
-      }
+      await supabase.from(_tabela).upsert(
+            _linha(categoria, userId),
+            onConflict: 'user_id,id',
+            ignoreDuplicates: true,
+          );
     } catch (e) {
-      print('Erro ao criar categorias de receita: $e');
+      throw erroDe('Erro ao garantir categoria', e);
     }
   }
 
-  /// Cria as categorias padrão quando o usuário faz login pela primeira vez
-  Future<void> criarCategoriasDespesaPadrao() async {
+  /// Cria as categorias padrão que ainda não existem (nunca sobrescreve as que
+  /// o usuário já personalizou). O banco também faz isso para todo usuário
+  /// novo, então aqui é só uma segunda garantia.
+  Future<void> _semear(List<Categoria> lista, String rotulo) async {
     final userId = _userId;
     if (userId.isEmpty) return;
 
     try {
-      for (var cat in categoriasDespesaPadrao) {
-        await _db
-            .collection('users')
-            .doc(userId)
-            .collection('categorias')
-            .doc(cat.id)
-            .set(cat.toMap(), SetOptions(merge: true));
-      }
+      await supabase.from(_tabela).upsert(
+            [for (final c in lista) _linha(c, userId)],
+            onConflict: 'user_id,id',
+            ignoreDuplicates: true,
+          );
     } catch (e) {
-      print('Erro ao criar categorias de despesa: $e');
+      debugPrint('Erro ao criar categorias de $rotulo: $e');
     }
   }
+
+  Future<void> criarCategoriasReceitaPadrao() =>
+      _semear(categoriasReceitaPadrao, 'receita');
+
+  Future<void> criarCategoriasDespesaPadrao() =>
+      _semear(categoriasDespesaPadrao, 'despesa');
+
+  List<Categoria> _lerLista(List<Map<String, dynamic>> linhas) =>
+      linhas.map(Categoria.fromMap).toList();
 
   /// Stream de categorias de receita
-  Stream<List<Categoria>> categoriasReceitaStream() {
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('categorias')
-        .where('tipo', isEqualTo: 'receita')
-        .orderBy('ordem')
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Categoria.fromFirestore(doc))
-            .toList());
-  }
+  Stream<List<Categoria>> categoriasReceitaStream() => supabase
+      .from(_tabela)
+      .stream(primaryKey: ['user_id', 'id'])
+      .eq('tipo', 'receita')
+      .order('ordem', ascending: true)
+      .map(_lerLista);
 
   /// Stream de categorias de despesa
-  Stream<List<Categoria>> categoriasDespesaStream() {
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('categorias')
-        .where('tipo', isEqualTo: 'despesa')
-        .orderBy('ordem')
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Categoria.fromFirestore(doc))
-            .toList());
-  }
+  Stream<List<Categoria>> categoriasDespesaStream() => supabase
+      .from(_tabela)
+      .stream(primaryKey: ['user_id', 'id'])
+      .eq('tipo', 'despesa')
+      .order('ordem', ascending: true)
+      .map(_lerLista);
 
   /// Stream de todas as categorias
-  Stream<List<Categoria>> todasCategoriasStream() {
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('categorias')
-        .orderBy('ordem')
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Categoria.fromFirestore(doc))
-            .toList());
-  }
+  Stream<List<Categoria>> todasCategoriasStream() => supabase
+      .from(_tabela)
+      .stream(primaryKey: ['user_id', 'id'])
+      .order('ordem', ascending: true)
+      .map(_lerLista);
 
   /// Obter categoria por ID
   Future<Categoria?> obterCategoria(String categoriaId) async {
     try {
-      final doc = await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('categorias')
-          .doc(categoriaId)
-          .get();
-
-      if (doc.exists) {
-        return Categoria.fromFirestore(doc);
-      }
-      return null;
+      final linha =
+          await supabase.from(_tabela).select().eq('id', categoriaId).maybeSingle();
+      return linha == null ? null : Categoria.fromMap(linha);
     } catch (e) {
-      print('Erro ao obter categoria: $e');
+      debugPrint('Erro ao obter categoria: $e');
       return null;
     }
   }
@@ -145,42 +121,33 @@ class CategoriaService {
   /// Criar nova categoria
   Future<void> criarCategoria(Categoria categoria) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('categorias')
-          .doc(categoria.id)
-          .set(categoria.toMap());
+      await supabase.from(_tabela).insert({
+        ...categoria.toMap(),
+        'id': categoria.id,
+      });
     } catch (e) {
-      throw Exception('Erro ao criar categoria: $e');
+      throw erroDe('Erro ao criar categoria', e);
     }
   }
 
   /// Atualizar categoria
   Future<void> atualizarCategoria(Categoria categoria) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('categorias')
-          .doc(categoria.id)
-          .update(categoria.toMap());
+      await supabase
+          .from(_tabela)
+          .update(categoria.toMap())
+          .eq('id', categoria.id);
     } catch (e) {
-      throw Exception('Erro ao atualizar categoria: $e');
+      throw erroDe('Erro ao atualizar categoria', e);
     }
   }
 
   /// Deletar categoria
   Future<void> deletarCategoria(String categoriaId) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('categorias')
-          .doc(categoriaId)
-          .delete();
+      await supabase.from(_tabela).delete().eq('id', categoriaId);
     } catch (e) {
-      throw Exception('Erro ao deletar categoria: $e');
+      throw erroDe('Erro ao deletar categoria', e);
     }
   }
 }

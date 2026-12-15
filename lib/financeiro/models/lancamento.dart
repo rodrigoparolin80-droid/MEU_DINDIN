@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../shared/utils/banco.dart';
 
 enum TipoLancamento { receita, despesa }
 
@@ -19,6 +19,12 @@ class Lancamento {
   /// criado, mas isso aqui aponta pro registro vivo.
   final String? caixinhaId;
 
+  /// Preenchido quando o lançamento nasceu de uma receita/despesa fixa
+  /// ("Lançar este mês"). Permite saber se a conta do mês já foi lançada e
+  /// calcular a média dos últimos meses das contas variáveis. Lançamentos
+  /// antigos ficam sem vínculo (null).
+  final String? fixoId;
+
   Lancamento({
     required this.id,
     required this.data,
@@ -29,9 +35,10 @@ class Lancamento {
     this.tags = const [],
     required this.criadoEm,
     this.caixinhaId,
+    this.fixoId,
   });
 
-  /// Cria um novo lançamento sem ID (pra inserir no Firestore)
+  /// Cria um novo lançamento sem ID (pra inserir no banco)
   factory Lancamento.novo({
     required DateTime data,
     required String categoriaId,
@@ -40,10 +47,11 @@ class Lancamento {
     required String descricao,
     List<String> tags = const [],
     String? caixinhaId,
+    String? fixoId,
   }) {
     final agora = DateTime.now();
     return Lancamento(
-      id: '', // será preenchido pelo Firestore
+      id: '', // será preenchido pelo banco (uuid)
       data: data,
       categoriaId: categoriaId,
       valor: valor.abs(), // sempre positivo
@@ -52,36 +60,43 @@ class Lancamento {
       tags: tags,
       criadoEm: agora,
       caixinhaId: caixinhaId,
+      fixoId: fixoId,
     );
   }
 
-  factory Lancamento.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  /// Lê uma linha da tabela `lancamentos` (colunas em snake_case).
+  factory Lancamento.fromMap(Map<String, dynamic> m) {
     return Lancamento(
-      id: doc.id,
-      data: (data['data'] as Timestamp).toDate(),
-      categoriaId: data['categoriaId'] ?? '',
-      valor: (data['valor'] as num).toDouble().abs(),
+      id: m['id'] as String,
+      data: lerData(m['data']),
+      categoriaId: m['categoria_id'] as String? ?? '',
+      valor: lerNumero(m['valor']).abs(),
       tipo: TipoLancamento.values.firstWhere(
-        (e) => e.name == (data['tipo'] ?? 'despesa'),
+        (e) => e.name == (m['tipo'] ?? 'despesa'),
         orElse: () => TipoLancamento.despesa,
       ),
-      descricao: data['descricao'] ?? '',
-      tags: List<String>.from(data['tags'] ?? []),
-      criadoEm: (data['criadoEm'] as Timestamp).toDate(),
-      caixinhaId: data['caixinhaId'],
+      descricao: m['descricao'] as String? ?? '',
+      tags: (m['tags'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      criadoEm: lerData(m['criado_em']),
+      caixinhaId: m['caixinha_id'] as String?,
+      fixoId: m['fixo_id'] as String?,
     );
   }
 
+  /// Colunas para insert/update. `id` e `user_id` são do banco.
   Map<String, dynamic> toMap() => {
-    'data': Timestamp.fromDate(data),
-    'categoriaId': categoriaId,
+    'data': instanteParaBanco(data),
+    'categoria_id': categoriaId,
     'valor': valor,
     'tipo': tipo.name,
     'descricao': descricao,
     'tags': tags,
-    'criadoEm': Timestamp.fromDate(criadoEm),
-    'caixinhaId': caixinhaId,
+    'criado_em': instanteParaBanco(criadoEm),
+    'caixinha_id': caixinhaId,
+    // Só vai no insert/update quando existe, assim lançamentos avulsos
+    // continuam funcionando mesmo antes da migração do banco.
+    if (fixoId != null) 'fixo_id': fixoId,
   };
 
   /// Cria uma cópia com campos alterados
@@ -95,6 +110,7 @@ class Lancamento {
     List<String>? tags,
     DateTime? criadoEm,
     String? caixinhaId,
+    String? fixoId,
   }) {
     return Lancamento(
       id: id ?? this.id,
@@ -106,6 +122,7 @@ class Lancamento {
       tags: tags ?? this.tags,
       criadoEm: criadoEm ?? this.criadoEm,
       caixinhaId: caixinhaId ?? this.caixinhaId,
+      fixoId: fixoId ?? this.fixoId,
     );
   }
 }

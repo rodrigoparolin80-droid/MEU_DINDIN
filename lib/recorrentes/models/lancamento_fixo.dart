@@ -1,5 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../financeiro/models/lancamento.dart';
+import '../../shared/utils/banco.dart';
 
 /// Receita ou despesa fixa/recorrente do mês (salário, aluguel, internet,
 /// assinaturas...). Diferente de um [Lancamento], não representa um
@@ -10,6 +10,9 @@ import '../../financeiro/models/lancamento.dart';
 /// cadastradas aqui: o [valor] é só uma referência/estimativa, que se
 /// atualiza sozinha pro último valor lançado (veja "Lançar este mês" em
 /// LancamentoFormScreen).
+///
+/// Quando [valorVariavel] é true (energia, água...), o valor mostrado é uma
+/// estimativa: a média dos últimos lançamentos feitos a partir deste cadastro.
 class LancamentoFixo {
   final String id;
   final String nome;
@@ -18,6 +21,7 @@ class LancamentoFixo {
   final TipoLancamento tipo;
   final int diaDoMes; // dia do mês em que ocorre (1-31)
   final DateTime criadoEm;
+  final bool valorVariavel;
 
   LancamentoFixo({
     required this.id,
@@ -27,50 +31,56 @@ class LancamentoFixo {
     required this.tipo,
     required this.diaDoMes,
     required this.criadoEm,
+    this.valorVariavel = false,
   });
 
-  /// Cria um novo cadastro sem ID (pra inserir no Firestore)
+  /// Cria um novo cadastro sem ID (pra inserir no banco)
   factory LancamentoFixo.novo({
     required String nome,
     required String categoriaId,
     required double valor,
     required TipoLancamento tipo,
     required int diaDoMes,
+    bool valorVariavel = false,
   }) {
     return LancamentoFixo(
-      id: '', // será preenchido pelo Firestore
+      id: '', // será preenchido pelo banco (uuid)
       nome: nome,
       categoriaId: categoriaId,
       valor: valor.abs(),
       tipo: tipo,
       diaDoMes: diaDoMes,
       criadoEm: DateTime.now(),
+      valorVariavel: valorVariavel,
     );
   }
 
-  factory LancamentoFixo.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  /// Lê uma linha da tabela `lancamentos_fixos` (colunas em snake_case).
+  factory LancamentoFixo.fromMap(Map<String, dynamic> m) {
     return LancamentoFixo(
-      id: doc.id,
-      nome: data['nome'] ?? '',
-      categoriaId: data['categoriaId'] ?? '',
-      valor: (data['valor'] as num).toDouble().abs(),
+      id: m['id'] as String,
+      nome: m['nome'] as String? ?? '',
+      categoriaId: m['categoria_id'] as String? ?? '',
+      valor: lerNumero(m['valor']).abs(),
       tipo: TipoLancamento.values.firstWhere(
-        (e) => e.name == (data['tipo'] ?? 'despesa'),
+        (e) => e.name == (m['tipo'] ?? 'despesa'),
         orElse: () => TipoLancamento.despesa,
       ),
-      diaDoMes: data['diaDoMes'] ?? 1,
-      criadoEm: (data['criadoEm'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      diaDoMes: (m['dia_do_mes'] as num?)?.toInt() ?? 1,
+      criadoEm: lerData(m['criado_em']),
+      valorVariavel: m['valor_variavel'] as bool? ?? false,
     );
   }
 
+  /// Colunas para insert/update. `id` e `user_id` são do banco.
   Map<String, dynamic> toMap() => {
     'nome': nome,
-    'categoriaId': categoriaId,
+    'categoria_id': categoriaId,
     'valor': valor,
     'tipo': tipo.name,
-    'diaDoMes': diaDoMes,
-    'criadoEm': Timestamp.fromDate(criadoEm),
+    'dia_do_mes': diaDoMes,
+    'criado_em': instanteParaBanco(criadoEm),
+    'valor_variavel': valorVariavel,
   };
 
   /// Cria uma cópia com campos alterados
@@ -80,6 +90,7 @@ class LancamentoFixo {
     double? valor,
     TipoLancamento? tipo,
     int? diaDoMes,
+    bool? valorVariavel,
   }) {
     return LancamentoFixo(
       id: id,
@@ -89,6 +100,7 @@ class LancamentoFixo {
       tipo: tipo ?? this.tipo,
       diaDoMes: diaDoMes ?? this.diaDoMes,
       criadoEm: criadoEm,
+      valorVariavel: valorVariavel ?? this.valorVariavel,
     );
   }
 }

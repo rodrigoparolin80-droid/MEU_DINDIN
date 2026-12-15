@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/widgets/aviso_visitante.dart';
 import '../caixinhas/screens/caixinhas_screen.dart';
 import '../dashboard/screens/dashboard_screen.dart';
 import '../financeiro/models/lancamento.dart';
@@ -73,14 +74,14 @@ class _AppShellState extends State<AppShell> {
                   .toList(),
             ),
             VerticalDivider(width: 1),
-            Expanded(child: _telaAtual()),
+            Expanded(child: AvisoVisitante(child: _telaAtual())),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: _telaAtual(),
+      body: AvisoVisitante(child: _telaAtual()),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indice,
         onDestinationSelected: (i) => setState(() => _indice = i),

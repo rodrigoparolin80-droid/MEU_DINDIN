@@ -1,30 +1,130 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+// Testes simples dos models (rodam sem Supabase e sem internet).
+// O teste de contador que veio do `flutter create` foi removido: ele
+// referenciava `MyApp`, que não existe.
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:meu_dindin/main.dart';
+import 'package:meu_dindin/auth/validadores.dart';
+import 'package:meu_dindin/caixinhas/models/caixinha.dart';
+import 'package:meu_dindin/financeiro/models/categoria.dart';
+import 'package:meu_dindin/financeiro/models/lancamento.dart';
+import 'package:meu_dindin/recorrentes/models/lancamento_fixo.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Lancamento.novo grava o valor sempre positivo', () {
+    final l = Lancamento.novo(
+      data: DateTime(2026, 11, 11),
+      categoriaId: 'alimentacao',
+      valor: -25.5,
+      tipo: TipoLancamento.despesa,
+      descricao: 'Mercado',
+    );
+    expect(l.valor, 25.5);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('Lancamento: toMap -> fromMap preserva os dados', () {
+    final original = Lancamento(
+      id: 'abc',
+      data: DateTime(2026, 11, 11, 14, 30),
+      categoriaId: 'salario',
+      valor: 1234.56,
+      tipo: TipoLancamento.receita,
+      descricao: 'Salário',
+      tags: const ['a', 'b'],
+      criadoEm: DateTime(2026, 11, 11, 15),
+      caixinhaId: null,
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    final lido = Lancamento.fromMap({...original.toMap(), 'id': 'abc'});
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(lido.id, 'abc');
+    expect(lido.data, original.data);
+    expect(lido.categoriaId, 'salario');
+    expect(lido.valor, 1234.56);
+    expect(lido.tipo, TipoLancamento.receita);
+    expect(lido.tags, ['a', 'b']);
+    expect(lido.caixinhaId, isNull);
+  });
+
+  test('Categoria.fromMap lê uma linha do banco', () {
+    final c = Categoria.fromMap({
+      'id': 'aporte_caixinha',
+      'nome': 'Caixinhas',
+      'tipo': 'despesa',
+      'cor': '#0EA5E9',
+      'icone': '🐷',
+      'ordem': 50,
+    });
+    expect(c.id, 'aporte_caixinha');
+    expect(c.tipo, TipoCategoria.despesa);
+    expect(c.ordem, 50);
+  });
+
+  test('Lancamento: fixo_id só vai no toMap quando existe', () {
+    final avulso = Lancamento.novo(
+      data: DateTime(2026, 11, 11),
+      categoriaId: 'servicos',
+      valor: 10,
+      tipo: TipoLancamento.despesa,
+      descricao: 'Avulso',
+    );
+    final deFixo = Lancamento.novo(
+      data: DateTime(2026, 11, 11),
+      categoriaId: 'servicos',
+      valor: 10,
+      tipo: TipoLancamento.despesa,
+      descricao: 'ENERGIA',
+      fixoId: 'fixo-1',
+    );
+    expect(avulso.toMap().containsKey('fixo_id'), isFalse);
+    expect(deFixo.toMap()['fixo_id'], 'fixo-1');
+    expect(Lancamento.fromMap({...deFixo.toMap(), 'id': 'x'}).fixoId, 'fixo-1');
+  });
+
+  test('LancamentoFixo: valor_variavel faz o caminho de ida e volta', () {
+    final energia = LancamentoFixo.novo(
+      nome: 'ENERGIA',
+      categoriaId: 'habitacao',
+      valor: 180,
+      tipo: TipoLancamento.despesa,
+      diaDoMes: 10,
+      valorVariavel: true,
+    );
+    final lido = LancamentoFixo.fromMap({...energia.toMap(), 'id': 'f1'});
+    expect(lido.valorVariavel, isTrue);
+    expect(lido.copyWith(valorVariavel: false).valorVariavel, isFalse);
+    // linha antiga, sem a coluna: assume valor fixo
+    expect(
+      LancamentoFixo.fromMap({'id': 'f2', 'nome': 'X'}).valorVariavel,
+      isFalse,
+    );
+  });
+
+  test('validarEmail aceita e-mails comuns e recusa os malformados', () {
+    expect(validarEmail('ana@exemplo.com'), isNull);
+    expect(validarEmail('  ana@exemplo.com  '), isNull);
+    expect(validarEmail(''), isNotNull);
+    expect(validarEmail(null), isNotNull);
+    expect(validarEmail('ana@'), isNotNull);
+    expect(validarEmail('ana exemplo@x.com'), isNotNull);
+  });
+
+  test('validarNovaSenha exige o tamanho mínimo', () {
+    expect(validarNovaSenha('12345'), isNotNull);
+    expect(validarNovaSenha(''), isNotNull);
+    expect(validarNovaSenha(null), isNotNull);
+    expect(validarNovaSenha('123456'), isNull);
+  });
+
+  test('Caixinha: percentual atingido e toMap não leva o saldo', () {
+    final c = Caixinha(
+      id: 'x',
+      nome: 'Viagem',
+      tipo: TipoCaixinha.viagem,
+      valorAlvo: 1000,
+      saldoAtual: 250,
+      icone: '✈️',
+      criadoEm: DateTime(2026, 11, 11),
+    );
+    expect(c.percentualAtingido, 0.25);
+    expect(c.toMap().containsKey('saldo_atual'), isFalse);
   });
 }

@@ -35,6 +35,7 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
 
   final _valorController = TextEditingController();
   final _descricaoController = TextEditingController();
+  final _valorFocus = FocusNode();
 
   TipoLancamento _tipo = TipoLancamento.despesa;
   late DateTime _data;
@@ -69,8 +70,22 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
         _descricaoController.text = origemFixo.nome.toUpperCase();
         _valorController.text =
             origemFixo.valor.toStringAsFixed(2).replaceAll('.', ',');
+        if (origemFixo.valorVariavel) _focarValorSelecionado();
       }
     }
+  }
+
+  /// Conta de valor variável: leva o cursor pro campo Valor com o número
+  /// selecionado, pra digitar o valor real da fatura por cima da estimativa.
+  void _focarValorSelecionado() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _valorFocus.requestFocus();
+      _valorController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _valorController.text.length,
+      );
+    });
   }
 
   String _formatarMoeda(double valor) {
@@ -82,21 +97,26 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
   }
 
   /// Aplica no formulário os dados da despesa/receita fixa escolhida no
-  /// campo de seleção (categoria, nome e valor).
-  void _aplicarFixaSelecionada(LancamentoFixo escolhida) {
+  /// campo de seleção (categoria, nome e valor). Em conta variável o valor
+  /// sugerido é a média dos últimos lançamentos.
+  Future<void> _aplicarFixaSelecionada(LancamentoFixo escolhida) async {
+    final sugerido = await _lancamentoFixoService.estimativa(escolhida);
+    if (!mounted) return;
     setState(() {
       _origemFixoSelecionada = escolhida;
       _categoriaId = escolhida.categoriaId;
       _descricaoController.text = escolhida.nome.toUpperCase();
       _valorController.text =
-          escolhida.valor.toStringAsFixed(2).replaceAll('.', ',');
+          sugerido.toStringAsFixed(2).replaceAll('.', ',');
     });
+    if (escolhida.valorVariavel) _focarValorSelecionado();
   }
 
   @override
   void dispose() {
     _valorController.dispose();
     _descricaoController.dispose();
+    _valorFocus.dispose();
     super.dispose();
   }
 
@@ -134,6 +154,7 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
           valor: valor,
           tipo: _tipo,
           descricao: _descricaoController.text.trim(),
+          fixoId: _origemFixoSelecionada?.id,
         );
         await _lancamentoService.criar(lancamento);
 
@@ -263,6 +284,7 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
             SizedBox(height: 16),
             TextFormField(
               controller: _valorController,
+              focusNode: _valorFocus,
               decoration: InputDecoration(
                 labelText: 'Valor',
                 prefixText: 'R\$ ',

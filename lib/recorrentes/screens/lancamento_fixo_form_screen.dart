@@ -32,6 +32,7 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
 
   String? _categoriaId;
   int _diaDoMes = 1;
+  bool _valorVariavel = false;
   bool _salvando = false;
 
   bool get _ehReceita => widget.existente?.tipo == TipoLancamento.receita ||
@@ -47,6 +48,7 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
           existente.valor.toStringAsFixed(2).replaceAll('.', ',');
       _categoriaId = existente.categoriaId;
       _diaDoMes = existente.diaDoMes;
+      _valorVariavel = existente.valorVariavel;
     }
   }
 
@@ -79,6 +81,7 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
           valor: valor,
           tipo: widget.tipo,
           diaDoMes: _diaDoMes,
+          valorVariavel: _valorVariavel,
         ));
       } else {
         await _lancamentoFixoService.atualizar(
@@ -88,6 +91,7 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
             categoriaId: _categoriaId,
             valor: valor,
             diaDoMes: _diaDoMes,
+            valorVariavel: _valorVariavel,
           ),
         );
       }
@@ -131,13 +135,27 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'Informe um nome' : null,
             ),
-            SizedBox(height: 16),
+            SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('O valor muda todo mês'),
+              subtitle: Text(
+                'Energia, água, gás... A estimativa passa a ser a média dos '
+                'últimos 3 lançamentos desta conta.',
+              ),
+              value: _valorVariavel,
+              onChanged: (v) => setState(() => _valorVariavel = v),
+            ),
+            SizedBox(height: 8),
             TextFormField(
               controller: _valorController,
               decoration: InputDecoration(
-                labelText: 'Valor de referência',
-                helperText: 'Conta de valor variável (água, luz)? Lance o '
-                    'mês normalmente e este valor se atualiza sozinho.',
+                labelText:
+                    _valorVariavel ? 'Estimativa inicial' : 'Valor de referência',
+                helperText: _valorVariavel
+                    ? 'Vale até você lançar o primeiro mês; depois vira a '
+                        'média dos últimos lançamentos.'
+                    : 'Valor que se repete todo mês.',
                 helperMaxLines: 2,
                 prefixText: 'R\$ ',
                 border: OutlineInputBorder(),

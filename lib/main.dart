@@ -1,18 +1,55 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'config/supabase_config.dart';
 import 'auth/services/auth_service.dart';
 import 'auth/screens/login_screen.dart';
 import 'app/app_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+
+  // Enquanto URL/chave do Supabase não forem preenchidas, mostra um aviso.
+  if (SupabaseConfig.estaPendente) {
+    runApp(const ConfigPendenteApp());
+    return;
+  }
+
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.chavePublica,
   );
 
+  await _renovarSessaoSeExpirada();
+
   runApp(const MeuDindinApp());
+}
+
+/// A sessão salva no aparelho pode estar com o token de acesso vencido
+/// (app fechado por horas). Se um stream do Realtime abrir assim, ele falha
+/// com "InvalidJWTToken" e as telas ficam vazias. Então renova aqui, antes
+/// de qualquer tela abrir.
+///
+/// - Sem internet: mantém a sessão (a conta é válida; só não deu pra renovar
+///   agora). Deslogar aqui faria um usuário com conta perder o acesso só
+///   por abrir o app offline.
+/// - Servidor recusou (refresh token inválido/revogado): sai da conta e o
+///   app cai na tela de login.
+Future<void> _renovarSessaoSeExpirada() async {
+  final sessao = supabase.auth.currentSession;
+  if (sessao == null || !sessao.isExpired) return;
+
+  try {
+    await supabase.auth.refreshSession();
+  } on AuthRetryableFetchException catch (e) {
+    debugPrint('Sem conexão para renovar a sessão; mantendo a atual: $e');
+  } on AuthException catch (e) {
+    debugPrint('Sessão recusada pelo servidor, saindo da conta: $e');
+    try {
+      await supabase.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+  } catch (e) {
+    debugPrint('Erro ao renovar a sessão; mantendo a atual: $e');
+  }
 }
 
 class MeuDindinApp extends StatelessWidget {
@@ -59,6 +96,32 @@ class RootPage extends StatelessWidget {
         // Se não → login
         return LoginScreen();
       },
+    );
+  }
+}
+
+/// Aparece quando URL/chave do Supabase ainda não foram preenchidas.
+class ConfigPendenteApp extends StatelessWidget {
+  const ConfigPendenteApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(
+            child: Text(
+              'Falta configurar o Supabase.\n\n'
+              'Abra lib/config/supabase_config.dart e preencha a URL do '
+              'projeto e a chave pública.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

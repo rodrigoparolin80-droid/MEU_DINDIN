@@ -1,7 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/lancamento_fixo.dart';
 import '../../financeiro/models/lancamento.dart';
-import '../../auth/services/auth_service.dart';
+import '../../config/supabase_config.dart';
+import '../../shared/erro_app.dart';
+import '../../shared/utils/banco.dart';
 
 class LancamentoFixoService {
   static final instance = LancamentoFixoService._internal();
@@ -10,53 +11,84 @@ class LancamentoFixoService {
 
   LancamentoFixoService._internal();
 
-  final _db = FirebaseFirestore.instance;
-  final _auth = AuthService();
+  static const _tabela = 'lancamentos_fixos';
 
-  String get _userId => _auth.usuarioId ?? '';
-
-  CollectionReference<Map<String, dynamic>> get _colecao => _db
-      .collection('users')
-      .doc(_userId)
-      .collection('lancamentosFixos');
+  Stream<List<LancamentoFixo>> _streamPorTipo(TipoLancamento tipo) {
+    return supabase
+        .from(_tabela)
+        .stream(primaryKey: ['id'])
+        .eq('tipo', tipo.name)
+        .order('dia_do_mes', ascending: true)
+        .map((linhas) => linhas.map(LancamentoFixo.fromMap).toList());
+  }
 
   /// Stream das despesas fixas cadastradas, ordenadas pelo dia do mês
-  Stream<List<LancamentoFixo>> despesasFixasStream() {
-    return _colecao
-        .where('tipo', isEqualTo: TipoLancamento.despesa.name)
-        .orderBy('diaDoMes')
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => LancamentoFixo.fromFirestore(doc))
-            .toList());
-  }
+  Stream<List<LancamentoFixo>> despesasFixasStream() =>
+      _streamPorTipo(TipoLancamento.despesa);
 
   /// Stream das receitas fixas cadastradas, ordenadas pelo dia do mês
-  Stream<List<LancamentoFixo>> receitasFixasStream() {
-    return _colecao
-        .where('tipo', isEqualTo: TipoLancamento.receita.name)
-        .orderBy('diaDoMes')
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => LancamentoFixo.fromFirestore(doc))
-            .toList());
-  }
+  Stream<List<LancamentoFixo>> receitasFixasStream() =>
+      _streamPorTipo(TipoLancamento.receita);
 
   /// Criar novo cadastro fixo
   Future<void> criar(LancamentoFixo lancamentoFixo) async {
     try {
-      await _colecao.add(lancamentoFixo.toMap());
+      await supabase.from(_tabela).insert(lancamentoFixo.toMap());
     } catch (e) {
-      throw Exception('Erro ao criar cadastro fixo: $e');
+      throw erroDe('Erro ao criar cadastro fixo', e);
     }
   }
 
   /// Atualizar cadastro fixo
   Future<void> atualizar(String id, LancamentoFixo lancamentoFixo) async {
     try {
-      await _colecao.doc(id).update(lancamentoFixo.toMap());
+      await supabase.from(_tabela).update(lancamentoFixo.toMap()).eq('id', id);
     } catch (e) {
-      throw Exception('Erro ao atualizar cadastro fixo: $e');
+      throw erroDe('Erro ao atualizar cadastro fixo', e);
+    }
+  }
+
+  /// Quantos lançamentos recentes entram na média das contas variáveis.
+  static const _lancamentosNaMedia = 3;
+
+  /// Média dos últimos [_lancamentosNaMedia] lançamentos de cada cadastro
+  /// fixo (chave = id do cadastro). Só considera lançamentos vinculados
+  /// (`fixo_id`); cadastros sem nenhum lançamento ficam fora do mapa.
+  Future<Map<String, double>> mediasPorFixo() async {
+    try {
+      final linhas = await supabase
+          .from('lancamentos')
+          .select('fixo_id, valor, data')
+          .not('fixo_id', 'is', null)
+          .order('data', ascending: false)
+          .limit(300);
+
+      final recentes = <String, List<double>>{};
+      for (final linha in linhas) {
+        final lista = recentes.putIfAbsent(linha['fixo_id'] as String, () => []);
+        if (lista.length < _lancamentosNaMedia) {
+          lista.add(lerNumero(linha['valor']).abs());
+        }
+      }
+
+      return {
+        for (final e in recentes.entries)
+          e.key: e.value.reduce((a, b) => a + b) / e.value.length,
+      };
+    } catch (e) {
+      throw erroDe('Erro ao calcular a média das contas variáveis', e);
+    }
+  }
+
+  /// Valor sugerido pra lançar este mês: a média dos últimos lançamentos se a
+  /// conta é variável e já tem histórico; senão o valor de referência.
+  Future<double> estimativa(LancamentoFixo fixo) async {
+    if (!fixo.valorVariavel) return fixo.valor;
+    try {
+      final medias = await mediasPorFixo();
+      return medias[fixo.id] ?? fixo.valor;
+    } catch (_) {
+      return fixo.valor; // sem a média, cai no valor de referência
     }
   }
 
@@ -64,18 +96,20 @@ class LancamentoFixoService {
   /// manter a estimativa em dia em contas de valor variável).
   Future<void> atualizarValorReferencia(String id, double valor) async {
     try {
-      await _colecao.doc(id).update({'valor': valor.abs()});
+      await supabase
+          .from(_tabela)
+          .update({'valor': valor.abs()}).eq('id', id);
     } catch (e) {
-      throw Exception('Erro ao atualizar valor de referência: $e');
+      throw erroDe('Erro ao atualizar valor de referência', e);
     }
   }
 
   /// Deletar cadastro fixo
   Future<void> deletar(String id) async {
     try {
-      await _colecao.doc(id).delete();
+      await supabase.from(_tabela).delete().eq('id', id);
     } catch (e) {
-      throw Exception('Erro ao deletar cadastro fixo: $e');
+      throw erroDe('Erro ao deletar cadastro fixo', e);
     }
   }
 }

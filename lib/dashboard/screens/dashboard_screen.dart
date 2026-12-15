@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../auth/services/auth_service.dart';
+import '../../auth/widgets/sair_da_conta.dart';
 import '../../caixinhas/models/caixinha.dart';
 import '../../caixinhas/services/caixinha_service.dart';
 import '../../financeiro/services/lancamento_service.dart';
@@ -30,7 +30,6 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final _authService = AuthService();
   final _lancamentoService = LancamentoService();
   final _categoriaService = CategoriaService();
   final _caixinhaService = CaixinhaService();
@@ -205,11 +204,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: Icon(Icons.logout),
             tooltip: 'Sair',
-            onPressed: () => _authService.logout(),
+            onPressed: () => sairDaConta(context),
           ),
         ],
       ),
-      body: Column(
+      // UM único StreamBuilder: o stream() do Supabase não lida bem com dois
+      // ouvintes, então resumo e lista recebem a mesma lista daqui.
+      body: StreamBuilder<List<Lancamento>>(
+        stream: _lancamentosStream,
+        builder: (context, snapshot) => Column(
         children: [
           // Header com mês e saldo
           Container(
@@ -264,9 +267,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 SizedBox(height: 16),
                 // Resumo de saldo
-                StreamBuilder<List<Lancamento>>(
-                  stream: _lancamentosStream,
-                  builder: (context, snapshot) {
+                Builder(
+                  builder: (context) {
                     if (!snapshot.hasData) {
                       return SizedBox.shrink();
                     }
@@ -375,13 +377,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         c.id: c,
                     };
 
-                    return _listaDeLancamentos(categoriasPorId, caixinhasPorId);
+                    return _listaDeLancamentos(
+                      snapshot,
+                      categoriasPorId,
+                      caixinhasPorId,
+                    );
                   },
                 );
               },
             ),
           ),
         ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
@@ -405,12 +412,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _listaDeLancamentos(
+    AsyncSnapshot<List<Lancamento>> snapshot,
     Map<String, Categoria> categoriasPorId,
     Map<String, Caixinha> caixinhasPorId,
   ) {
-    return StreamBuilder<List<Lancamento>>(
-      stream: _lancamentosStream,
-      builder: (context, snapshot) {
+    return Builder(
+      builder: (context) {
         if (snapshot.hasError) {
           return Center(child: Text('Erro: ${snapshot.error}'));
         }

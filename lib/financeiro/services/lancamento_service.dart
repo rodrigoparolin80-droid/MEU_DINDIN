@@ -1,6 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/lancamento.dart';
-import '../../auth/services/auth_service.dart';
+import '../../config/supabase_config.dart';
+import '../../shared/erro_app.dart';
+import '../../shared/utils/banco.dart';
 
 class LancamentoService {
   static final instance = LancamentoService._internal();
@@ -9,30 +11,38 @@ class LancamentoService {
 
   LancamentoService._internal();
 
-  final _db = FirebaseFirestore.instance;
-  final _auth = AuthService();
+  static const _tabela = 'lancamentos';
 
-  String get _userId => _auth.usuarioId ?? '';
-
-  /// Stream de lançamentos do mês (YYYY-MM)
-  Stream<List<Lancamento>> lancamentosDoMesStream(String mes) {
+  /// '2026-11' vira o intervalo do 1º dia do mês (inclusive) até o 1º dia do
+  /// mês seguinte (exclusivo), no horário local.
+  ({DateTime inicio, DateTime fim}) _intervaloDoMes(String mes) {
     final partes = mes.split('-');
     final ano = int.parse(partes[0]);
-    final mes_int = int.parse(partes[1]);
+    final numeroMes = int.parse(partes[1]);
+    return (
+      inicio: DateTime(ano, numeroMes, 1),
+      fim: DateTime(ano, numeroMes + 1, 1),
+    );
+  }
 
-    final dataInicio = DateTime(ano, mes_int, 1);
-    final dataFim = DateTime(ano, mes_int + 1, 1);
+  /// Stream de lançamentos do mês (YYYY-MM), mais recentes primeiro.
+  ///
+  /// O stream do Supabase aceita UM filtro só (e o RLS já limita ao usuário
+  /// logado). Então filtramos "data >= início" no servidor e cortamos o
+  /// "< início do mês seguinte" aqui no app.
+  Stream<List<Lancamento>> lancamentosDoMesStream(String mes) {
+    final intervalo = _intervaloDoMes(mes);
 
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('lancamentos')
-        .where('data', isGreaterThanOrEqualTo: Timestamp.fromDate(dataInicio))
-        .where('data', isLessThan: Timestamp.fromDate(dataFim))
-        .orderBy('data', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Lancamento.fromFirestore(doc))
+    return supabase
+        .from(_tabela)
+        .stream(primaryKey: ['id'])
+        .gte('data', instanteParaBanco(intervalo.inicio))
+        .order('data', ascending: false)
+        .map((linhas) => linhas
+            .map(Lancamento.fromMap)
+            .where((l) =>
+                !l.data.isBefore(intervalo.inicio) &&
+                l.data.isBefore(intervalo.fim))
             .toList());
   }
 
@@ -40,89 +50,64 @@ class LancamentoService {
   Stream<List<Lancamento>> ultimosLancamentosStream({int dias = 30}) {
     final dataPasta = DateTime.now().subtract(Duration(days: dias));
 
-    return _db
-        .collection('users')
-        .doc(_userId)
-        .collection('lancamentos')
-        .where('data', isGreaterThanOrEqualTo: Timestamp.fromDate(dataPasta))
-        .orderBy('data', descending: true)
+    return supabase
+        .from(_tabela)
+        .stream(primaryKey: ['id'])
+        .gte('data', instanteParaBanco(dataPasta))
+        .order('data', ascending: false)
         .limit(50)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Lancamento.fromFirestore(doc))
-            .toList());
+        .map((linhas) => linhas.map(Lancamento.fromMap).toList());
   }
 
-  /// Stream de lançamentos filtrados por categoria
+  /// Stream de lançamentos filtrados por categoria (e, opcionalmente, por mês)
   Stream<List<Lancamento>> lancamentosPorCategoriaStream(
     String categoriaId, {
     String? mes,
   }) {
-    var query = _db
-        .collection('users')
-        .doc(_userId)
-        .collection('lancamentos')
-        .where('categoriaId', isEqualTo: categoriaId);
+    final intervalo = mes == null ? null : _intervaloDoMes(mes);
 
-    if (mes != null) {
-      final partes = mes.split('-');
-      final ano = int.parse(partes[0]);
-      final mes_int = int.parse(partes[1]);
-
-      final dataInicio = DateTime(ano, mes_int, 1);
-      final dataFim = DateTime(ano, mes_int + 1, 1);
-
-      query = query
-          .where('data', isGreaterThanOrEqualTo: Timestamp.fromDate(dataInicio))
-          .where('data', isLessThan: Timestamp.fromDate(dataFim));
-    }
-
-    return query
-        .orderBy('data', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Lancamento.fromFirestore(doc))
-            .toList());
+    return supabase
+        .from(_tabela)
+        .stream(primaryKey: ['id'])
+        .eq('categoria_id', categoriaId)
+        .order('data', ascending: false)
+        .map((linhas) {
+      var lista = linhas.map(Lancamento.fromMap);
+      if (intervalo != null) {
+        lista = lista.where((l) =>
+            !l.data.isBefore(intervalo.inicio) &&
+            l.data.isBefore(intervalo.fim));
+      }
+      return lista.toList();
+    });
   }
 
   /// Criar novo lançamento
   Future<void> criar(Lancamento lancamento) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('lancamentos')
-          .add(lancamento.toMap());
+      await supabase.from(_tabela).insert(lancamento.toMap());
+    } on PostgrestException catch (e) {
+      throw ErroApp('Erro ao criar lançamento: ${e.message}');
     } catch (e) {
-      throw Exception('Erro ao criar lançamento: $e');
+      throw erroDe('Erro ao criar lançamento', e);
     }
   }
 
   /// Atualizar lançamento
   Future<void> atualizar(String id, Lancamento lancamento) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('lancamentos')
-          .doc(id)
-          .update(lancamento.toMap());
+      await supabase.from(_tabela).update(lancamento.toMap()).eq('id', id);
     } catch (e) {
-      throw Exception('Erro ao atualizar lançamento: $e');
+      throw erroDe('Erro ao atualizar lançamento', e);
     }
   }
 
   /// Deletar lançamento
   Future<void> deletar(String id) async {
     try {
-      await _db
-          .collection('users')
-          .doc(_userId)
-          .collection('lancamentos')
-          .doc(id)
-          .delete();
+      await supabase.from(_tabela).delete().eq('id', id);
     } catch (e) {
-      throw Exception('Erro ao deletar lançamento: $e');
+      throw erroDe('Erro ao deletar lançamento', e);
     }
   }
 
@@ -148,7 +133,7 @@ class LancamentoService {
         'saldo': receitas - despesas,
       };
     } catch (e) {
-      throw Exception('Erro ao calcular saldo: $e');
+      throw erroDe('Erro ao calcular saldo', e);
     }
   }
 
@@ -166,7 +151,7 @@ class LancamentoService {
 
       return resultado;
     } catch (e) {
-      throw Exception('Erro ao calcular por categoria: $e');
+      throw erroDe('Erro ao calcular por categoria', e);
     }
   }
 }

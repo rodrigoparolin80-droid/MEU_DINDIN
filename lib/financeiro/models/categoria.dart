@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum TipoCategoria { receita, despesa }
 
 class Categoria {
@@ -19,21 +17,24 @@ class Categoria {
     required this.ordem,
   });
 
-  factory Categoria.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+  /// Lê uma linha da tabela `categorias` (o `id` é texto: slug fixo nas
+  /// padrão, id gerado por `CategoriaService.gerarId()` nas do usuário).
+  factory Categoria.fromMap(Map<String, dynamic> m) {
     return Categoria(
-      id: doc.id,
-      nome: data['nome'] ?? '',
+      id: m['id'] as String,
+      nome: m['nome'] as String? ?? '',
       tipo: TipoCategoria.values.firstWhere(
-        (e) => e.name == (data['tipo'] ?? 'despesa'),
+        (e) => e.name == (m['tipo'] ?? 'despesa'),
         orElse: () => TipoCategoria.despesa,
       ),
-      cor: data['cor'] ?? '#1F77E5',
-      icone: data['icone'] ?? '📊',
-      ordem: data['ordem'] ?? 0,
+      cor: m['cor'] as String? ?? '#1F77E5',
+      icone: m['icone'] as String? ?? '📊',
+      ordem: (m['ordem'] as num?)?.toInt() ?? 0,
     );
   }
 
+  /// Colunas para insert/update. O `id` e o `user_id` NÃO vão aqui: o service
+  /// manda o `id` junto no insert e o banco preenche o `user_id`.
   Map<String, dynamic> toMap() => {
     'nome': nome,
     'tipo': tipo.name,
