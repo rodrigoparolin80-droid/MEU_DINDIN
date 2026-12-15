@@ -21,8 +21,6 @@ Estado em 2026-12-15. O app roda no Supabase (Windows) com `flutter analyze` sem
 - Login com Google (não implementado: exige OAuth + links de retorno).
 - Fase 2: grupos/famílias (tabelas `grupos`/`grupo_membros`, `grupo_id` nos dados, convite por código, novo RLS). Não iniciada; o desenho deve ser aprovado antes de implementar.
 - Painel: linha "A pagar neste mês ≈ R$ X" (previsão das fixas ainda não lançadas).
-- Limpar o legado Firebase ainda presente: `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `android/app/google-services.json` e as linhas do plugin `com.google.gms.google-services` em `android/settings.gradle.kts` e `android/app/build.gradle.kts`. (`lib/firebase_options.dart` e `lib/auth/models/usuario.dart` já foram removidos; os pacotes Firebase já saíram do `pubspec.yaml`.)
-- Android release: faltam `<uses-permission android:name="android.permission.INTERNET"/>` em `AndroidManifest.xml`.
 - **Nada disso está commitado**: a branch é `superbase` e o último commit é `19e4e42 atualizacao_caixinha` (2026-09-26); toda a migração e o trabalho posterior estão só no working tree.
 
 ## Commands
