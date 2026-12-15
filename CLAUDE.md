@@ -22,9 +22,8 @@ Estado em 2026-12-19. O app roda no Supabase (Windows) com `flutter analyze` sem
 - Login com Google (não implementado: exige OAuth + links de retorno).
 - Testar a interface da Fase 2 com duas contas (criar família, gerar código, entrar com a outra conta, trocar de família, sair/remover). Riscos conhecidos: contas de visitante podem ser criadas em série (limite de tentativas de código é por conta); `user_id` (autoria) de uma linha pode ser alterado por qualquer membro; se o último membro tem a conta apagada, o grupo fica órfão.
 - Painel: linha "A pagar neste mês ≈ R$ X" (previsão das fixas ainda não lançadas).
-- Limpar o legado Firebase ainda presente: `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `android/app/google-services.json` e as linhas do plugin `com.google.gms.google-services` em `android/settings.gradle.kts` e `android/app/build.gradle.kts`. (`lib/firebase_options.dart` e `lib/auth/models/usuario.dart` já foram removidos; os pacotes Firebase já saíram do `pubspec.yaml`.)
-- Android release: faltam `<uses-permission android:name="android.permission.INTERNET"/>` em `AndroidManifest.xml`.
-- Push: a branch `superbase` ainda não foi enviada ao `origin` (o usuário envia pelo GitHub Desktop).
+- Chaves do Firebase antigo (`AIza...`, projeto `meu-dindin-c53bd`) continuam só no **histórico** do git (primeiro commit); os arquivos já foram removidos. Antes de tornar o repositório público: apagar esse projeto no Firebase/Google Cloud ou restringir as chaves (não reescrevemos o histórico).
+- Push: a branch `superbase` ainda não foi enviada ao `origin` (o usuário envia pelo GitHub Desktop). Existe `origin/limpeza-firebase` com o commit de limpeza, já trazido para cá por cherry-pick.
 
 ## Commands
 
