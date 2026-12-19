@@ -1,5 +1,6 @@
 import '../models/caixinha.dart';
 import '../../config/supabase_config.dart';
+import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
 
 class CaixinhaService {
@@ -16,6 +17,7 @@ class CaixinhaService {
     return supabase
         .from(_tabela)
         .stream(primaryKey: ['id'])
+        .eq('grupo_id', GrupoService().idAtivo)
         .order('criado_em', ascending: true)
         .map((linhas) => linhas.map(Caixinha.fromMap).toList());
   }
@@ -34,7 +36,10 @@ class CaixinhaService {
   /// Criar nova caixinha (o saldo nasce zerado no banco)
   Future<void> criar(Caixinha caixinha) async {
     try {
-      await supabase.from(_tabela).insert(caixinha.toMap());
+      await supabase.from(_tabela).insert({
+        ...caixinha.toMap(),
+        'grupo_id': GrupoService().idAtivo,
+      });
     } catch (e) {
       throw erroDe('Erro ao criar caixinha', e);
     }

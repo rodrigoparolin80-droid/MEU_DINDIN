@@ -6,6 +6,7 @@ import 'package:meu_dindin/auth/validadores.dart';
 import 'package:meu_dindin/caixinhas/models/caixinha.dart';
 import 'package:meu_dindin/financeiro/models/categoria.dart';
 import 'package:meu_dindin/financeiro/models/lancamento.dart';
+import 'package:meu_dindin/grupos/models/grupo.dart';
 import 'package:meu_dindin/recorrentes/models/lancamento_fixo.dart';
 
 void main() {
@@ -126,5 +127,59 @@ void main() {
     );
     expect(c.percentualAtingido, 0.25);
     expect(c.toMap().containsKey('saldo_atual'), isFalse);
+  });
+
+  test('Grupo.fromMap lê papel e quantidade de membros', () {
+    final g = Grupo.fromMap({
+      'id': 'g1',
+      'nome': 'Família Silva',
+      'pessoal': false,
+      'papel': 'administrador',
+      'qtd_membros': 3,
+    });
+    expect(g.ehAdministrador, isTrue);
+    expect(g.qtdMembros, 3);
+    expect(g.pessoal, isFalse);
+
+    // Papel desconhecido nunca vira administrador
+    final m = Grupo.fromMap({'id': 'g2', 'nome': 'X', 'papel': 'dono'});
+    expect(m.papel, PapelGrupo.membro);
+    expect(m.qtdMembros, 1);
+  });
+
+  test('MembroGrupo aceita visitante sem e-mail', () {
+    final m = MembroGrupo.fromMap({
+      'user_id': 'u1',
+      'email': null,
+      'papel': 'membro',
+      'entrou_em': '2026-12-01T10:00:00Z',
+    });
+    expect(m.email, isNull);
+    expect(m.ehAdministrador, isFalse);
+  });
+
+  test('CodigoConvite lê o código e a validade', () {
+    final c = CodigoConvite.fromMap({
+      'codigo': 'K7M2QX9P',
+      'expira_em': '2026-12-22T10:00:00Z',
+    });
+    expect(c.codigo, 'K7M2QX9P');
+    expect(c.expiraEm.toUtc().day, 22);
+  });
+
+  test('Lancamento guarda o grupo lido, mas não o envia no toMap', () {
+    final l = Lancamento.fromMap({
+      'id': 'l1',
+      'grupo_id': 'g1',
+      'data': '2026-12-01T10:00:00Z',
+      'categoria_id': 'salario',
+      'valor': 100,
+      'tipo': 'receita',
+      'criado_em': '2026-12-01T10:00:00Z',
+    });
+    expect(l.grupoId, 'g1');
+    expect(l.copyWith(valor: 5).grupoId, 'g1');
+    // quem grava o grupo é o service, com o grupo ativo
+    expect(l.toMap().containsKey('grupo_id'), isFalse);
   });
 }

@@ -1,6 +1,7 @@
 import '../models/lancamento_fixo.dart';
 import '../../financeiro/models/lancamento.dart';
 import '../../config/supabase_config.dart';
+import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
 import '../../shared/utils/banco.dart';
 
@@ -14,12 +15,16 @@ class LancamentoFixoService {
   static const _tabela = 'lancamentos_fixos';
 
   Stream<List<LancamentoFixo>> _streamPorTipo(TipoLancamento tipo) {
+    // Um filtro só no servidor (o grupo); o tipo é separado aqui no app.
     return supabase
         .from(_tabela)
         .stream(primaryKey: ['id'])
-        .eq('tipo', tipo.name)
+        .eq('grupo_id', GrupoService().idAtivo)
         .order('dia_do_mes', ascending: true)
-        .map((linhas) => linhas.map(LancamentoFixo.fromMap).toList());
+        .map((linhas) => linhas
+            .map(LancamentoFixo.fromMap)
+            .where((f) => f.tipo == tipo)
+            .toList());
   }
 
   /// Stream das despesas fixas cadastradas, ordenadas pelo dia do mês
@@ -33,7 +38,10 @@ class LancamentoFixoService {
   /// Criar novo cadastro fixo
   Future<void> criar(LancamentoFixo lancamentoFixo) async {
     try {
-      await supabase.from(_tabela).insert(lancamentoFixo.toMap());
+      await supabase.from(_tabela).insert({
+        ...lancamentoFixo.toMap(),
+        'grupo_id': GrupoService().idAtivo,
+      });
     } catch (e) {
       throw erroDe('Erro ao criar cadastro fixo', e);
     }
@@ -59,6 +67,7 @@ class LancamentoFixoService {
       final linhas = await supabase
           .from('lancamentos')
           .select('fixo_id, valor, data')
+          .eq('grupo_id', GrupoService().idAtivo)
           .not('fixo_id', 'is', null)
           .order('data', ascending: false)
           .limit(300);

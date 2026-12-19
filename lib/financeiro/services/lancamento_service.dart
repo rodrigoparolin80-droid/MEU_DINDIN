@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/lancamento.dart';
 import '../../config/supabase_config.dart';
+import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
 import '../../shared/utils/banco.dart';
 
@@ -27,11 +28,12 @@ class LancamentoService {
 
   /// Stream de lançamentos do mês (YYYY-MM), mais recentes primeiro.
   ///
-  /// O stream do Supabase aceita UM filtro só (e o RLS já limita ao usuário
-  /// logado). Então filtramos "data >= início" no servidor e cortamos o
-  /// "< início do mês seguinte" aqui no app.
+  /// O stream do Supabase aceita UM filtro só (e o RLS já limita aos grupos do
+  /// usuário). Então filtramos "data >= início" no servidor e cortamos aqui no
+  /// app o "< início do mês seguinte" e o grupo ativo.
   Stream<List<Lancamento>> lancamentosDoMesStream(String mes) {
     final intervalo = _intervaloDoMes(mes);
+    final grupo = GrupoService().idAtivo;
 
     return supabase
         .from(_tabela)
@@ -41,14 +43,17 @@ class LancamentoService {
         .map((linhas) => linhas
             .map(Lancamento.fromMap)
             .where((l) =>
+                l.grupoId == grupo &&
                 !l.data.isBefore(intervalo.inicio) &&
                 l.data.isBefore(intervalo.fim))
             .toList());
   }
 
-  /// Stream de todos os lançamentos (últimos N dias)
+  /// Stream dos últimos lançamentos (últimos N dias). O limite de 50 vale
+  /// antes do filtro de grupo, então com vários grupos pode vir menos.
   Stream<List<Lancamento>> ultimosLancamentosStream({int dias = 30}) {
     final dataPasta = DateTime.now().subtract(Duration(days: dias));
+    final grupo = GrupoService().idAtivo;
 
     return supabase
         .from(_tabela)
@@ -56,7 +61,10 @@ class LancamentoService {
         .gte('data', instanteParaBanco(dataPasta))
         .order('data', ascending: false)
         .limit(50)
-        .map((linhas) => linhas.map(Lancamento.fromMap).toList());
+        .map((linhas) => linhas
+            .map(Lancamento.fromMap)
+            .where((l) => l.grupoId == grupo)
+            .toList());
   }
 
   /// Stream de lançamentos filtrados por categoria (e, opcionalmente, por mês)
@@ -65,6 +73,7 @@ class LancamentoService {
     String? mes,
   }) {
     final intervalo = mes == null ? null : _intervaloDoMes(mes);
+    final grupo = GrupoService().idAtivo;
 
     return supabase
         .from(_tabela)
@@ -72,7 +81,7 @@ class LancamentoService {
         .eq('categoria_id', categoriaId)
         .order('data', ascending: false)
         .map((linhas) {
-      var lista = linhas.map(Lancamento.fromMap);
+      var lista = linhas.map(Lancamento.fromMap).where((l) => l.grupoId == grupo);
       if (intervalo != null) {
         lista = lista.where((l) =>
             !l.data.isBefore(intervalo.inicio) &&
@@ -85,7 +94,10 @@ class LancamentoService {
   /// Criar novo lançamento
   Future<void> criar(Lancamento lancamento) async {
     try {
-      await supabase.from(_tabela).insert(lancamento.toMap());
+      await supabase.from(_tabela).insert({
+        ...lancamento.toMap(),
+        'grupo_id': GrupoService().idAtivo,
+      });
     } on PostgrestException catch (e) {
       throw ErroApp('Erro ao criar lançamento: ${e.message}');
     } catch (e) {

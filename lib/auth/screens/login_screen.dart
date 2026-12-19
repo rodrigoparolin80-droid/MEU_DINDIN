@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../validadores.dart';
-import '../../financeiro/services/categoria_service.dart';
 import 'criar_conta_screen.dart';
 import 'recuperar_senha_screen.dart';
 
@@ -15,7 +14,6 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _authService = AuthService();
-  final _categoriaService = CategoriaService();
 
   final _emailController = TextEditingController();
   final _senhaController = TextEditingController();
@@ -58,9 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _carregando = true);
     try {
       await _authService.loginAnonimo();
-      // Segunda garantia das categorias padrão (o banco já cria pelo trigger)
-      await _categoriaService.criarCategoriasReceitaPadrao();
-      await _categoriaService.criarCategoriasDespesaPadrao();
+      // O grupo pessoal e as categorias padrão nascem pelo trigger do banco
     } catch (e) {
       _mostrarErro(e);
     } finally {

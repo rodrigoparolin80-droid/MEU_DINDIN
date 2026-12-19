@@ -25,6 +25,11 @@ class Lancamento {
   /// antigos ficam sem vínculo (null).
   final String? fixoId;
 
+  /// Grupo (família) dono do lançamento. Só leitura: o service grava o grupo
+  /// ativo no insert. Serve pra filtrar no app, já que o stream do Supabase
+  /// aceita um filtro só (usado pela data).
+  final String? grupoId;
+
   Lancamento({
     required this.id,
     required this.data,
@@ -36,6 +41,7 @@ class Lancamento {
     required this.criadoEm,
     this.caixinhaId,
     this.fixoId,
+    this.grupoId,
   });
 
   /// Cria um novo lançamento sem ID (pra inserir no banco)
@@ -81,10 +87,12 @@ class Lancamento {
       criadoEm: lerData(m['criado_em']),
       caixinhaId: m['caixinha_id'] as String?,
       fixoId: m['fixo_id'] as String?,
+      grupoId: m['grupo_id'] as String?,
     );
   }
 
-  /// Colunas para insert/update. `id` e `user_id` são do banco.
+  /// Colunas para insert/update. `id` e `user_id` são do banco; o `grupo_id`
+  /// o service acrescenta no insert.
   Map<String, dynamic> toMap() => {
     'data': instanteParaBanco(data),
     'categoria_id': categoriaId,
@@ -123,6 +131,7 @@ class Lancamento {
       criadoEm: criadoEm ?? this.criadoEm,
       caixinhaId: caixinhaId ?? this.caixinhaId,
       fixoId: fixoId ?? this.fixoId,
+      grupoId: grupoId,
     );
   }
 }

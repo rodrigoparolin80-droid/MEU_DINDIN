@@ -4,6 +4,8 @@ import '../caixinhas/screens/caixinhas_screen.dart';
 import '../dashboard/screens/dashboard_screen.dart';
 import '../financeiro/models/lancamento.dart';
 import '../financeiro/screens/categorias_screen.dart';
+import '../grupos/services/grupo_service.dart';
+import '../grupos/widgets/barra_grupo.dart';
 import '../recorrentes/screens/lancamentos_fixos_screen.dart';
 
 /// Casca de navegação do app, mostrada depois do login. Em telas largas
@@ -18,6 +20,12 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   static const _larguraTelaLarga = 700.0;
+
+  final _grupos = GrupoService();
+
+  // Os grupos precisam estar carregados antes de qualquer tela: todos os
+  // services gravam e leem no grupo ativo.
+  late Future<void> _carga = _grupos.carregar();
 
   int _indice = 0;
 
@@ -45,8 +53,70 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  /// Conteúdo da aba atual, com a faixa da família ativa em cima. A chave
+  /// muda quando troca de família, então as telas são recriadas e os streams
+  /// reabrem já no novo grupo.
+  Widget _conteudo() {
+    return AvisoVisitante(
+      child: Column(
+        children: [
+          const BarraGrupo(),
+          Expanded(
+            // A faixa já cobriu a área do topo (barra de status).
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: ValueListenableBuilder<String?>(
+                valueListenable: _grupos.grupoAtivoId,
+                builder: (context, grupoId, _) => KeyedSubtree(
+                  key: ValueKey(grupoId),
+                  child: _telaAtual(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _carga,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${snapshot.error}', textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => _carga = _grupos.carregar()),
+                      child: const Text('Tentar de novo'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return _layout(context);
+      },
+    );
+  }
+
+  Widget _layout(BuildContext context) {
     final larguraTela = MediaQuery.sizeOf(context).width;
     final telaLarga = larguraTela >= _larguraTelaLarga;
 
@@ -74,14 +144,14 @@ class _AppShellState extends State<AppShell> {
                   .toList(),
             ),
             VerticalDivider(width: 1),
-            Expanded(child: AvisoVisitante(child: _telaAtual())),
+            Expanded(child: _conteudo()),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: AvisoVisitante(child: _telaAtual()),
+      body: _conteudo(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indice,
         onDestinationSelected: (i) => setState(() => _indice = i),
