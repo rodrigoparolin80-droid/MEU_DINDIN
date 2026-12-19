@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../models/grupo.dart';
 import '../services/grupo_service.dart';
 import '../../auth/services/auth_service.dart';
-import 'grupos_screen.dart' show pedirNomeDaFamilia;
+import 'grupos_screen.dart' show renomearFamilia;
 
 /// Uma família: nome, convite (só administrador), membros e saída.
 class GrupoDetalheScreen extends StatefulWidget {
@@ -79,12 +79,6 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
       ),
     );
     return ok ?? false;
-  }
-
-  Future<void> _renomear(Grupo grupo) async {
-    final nome = await pedirNomeDaFamilia(context, grupo.nome);
-    if (nome == null) return;
-    await _executar(() => _service.renomear(grupo.id, nome));
   }
 
   Future<void> _mostrarCodigo({bool renovar = false}) async {
@@ -189,7 +183,8 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Renomear',
-                  onPressed: _ocupado ? null : () => _renomear(grupo),
+                  onPressed:
+                      _ocupado ? null : () => renomearFamilia(context, grupo.id, grupo.nome),
                 ),
             ],
           ),
@@ -198,6 +193,21 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (grupo.ehAdministrador)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            renomearFamilia(context, grupo.id, grupo.nome),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(grupo.pessoal
+                            ? 'Renomear (conta principal)'
+                            : 'Renomear família'),
+                      ),
+                    ),
+                  ),
                 if (grupo.ehAdministrador) _secaoConvite(),
                 if (!grupo.ehAdministrador)
                   const Padding(

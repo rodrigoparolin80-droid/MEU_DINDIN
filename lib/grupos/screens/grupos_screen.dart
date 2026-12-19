@@ -69,15 +69,27 @@ class GruposScreen extends StatelessWidget {
                     '${g.ehAdministrador ? 'Administrador' : 'Membro'} · '
                     '${g.qtdMembros == 1 ? '1 pessoa' : '${g.qtdMembros} pessoas'}',
                   ),
-                  trailing: g.id == ativo
-                      ? const Chip(
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (g.ehAdministrador)
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          tooltip: 'Renomear',
+                          onPressed: () => renomearFamilia(context, g.id, g.nome),
+                        ),
+                      if (g.id == ativo)
+                        const Chip(
                           label: Text('Em uso'),
                           visualDensity: VisualDensity.compact,
                         )
-                      : TextButton(
+                      else
+                        TextButton(
                           onPressed: () => service.selecionar(g.id),
                           child: const Text('Usar'),
                         ),
+                    ],
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => GrupoDetalheScreen(grupoId: g.id),
@@ -221,7 +233,22 @@ class _DialogoTextoState extends State<_DialogoTexto> {
   }
 }
 
-/// Reaproveitado pela tela de detalhe pra renomear.
+/// Pede o novo nome e renomeia (só administrador). Usado pela lista e pela
+/// tela da família. Mostra o resultado numa mensagem.
+Future<void> renomearFamilia(
+    BuildContext context, String grupoId, String nomeAtual) async {
+  final nome = await pedirNomeDaFamilia(context, nomeAtual);
+  if (nome == null || nome == nomeAtual || !context.mounted) return;
+
+  try {
+    await GrupoService().renomear(grupoId, nome);
+    if (context.mounted) _aviso(context, 'Nome alterado.');
+  } catch (e) {
+    if (context.mounted) _aviso(context, '$e');
+  }
+}
+
+/// Diálogo do novo nome da família.
 Future<String?> pedirNomeDaFamilia(BuildContext context, String atual) {
   return showDialog<String>(
     context: context,

@@ -15,15 +15,15 @@ Estado em 2026-12-19. O app roda no Supabase (Windows) com `flutter analyze` sem
 - Dashboard: um único `StreamBuilder<List<Lancamento>>` no topo alimenta resumo e lista; `debugPrint` temporários removidos.
 - Contas variáveis (energia/água): `valor_variavel` + `lancamentos.fixo_id`, estimativa = média dos últimos 3 lançamentos, status lançado/pendente. Exige rodar `supabase/migracao_contas_variaveis.sql` uma vez.
 - Fase 1 de login: e-mail/senha, criar conta, visitante → conta mantendo os dados, aviso de visitante, saída com confirmação, recuperar senha por código. **Confirmada funcionando pelo usuário.**
-- Fase 2 (grupos/famílias): código pronto. **`supabase/migracao_grupos.sql` já foi aplicada no banco do projeto em 2026-12-19** (6 usuários → 6 grupos pessoais "Meu controle", dados preservados; a versão antiga do app não grava mais). O RLS foi validado direto no banco com 3 usuários reais numa transação desfeita (33 cenários: isolamento entre grupos, assinatura falsa, código lido/alterado direto, membro × administrador, último admin, saída do último membro, bloqueio após 5 códigos errados) — tudo conforme o esperado. Falta testar a interface com duas contas. Veja "Grupos" na Architecture.
+- Fase 2 (grupos/famílias): código pronto. **`supabase/migracao_grupos.sql` já foi aplicada no banco do projeto em 2026-12-19** (6 usuários → 6 grupos pessoais "Meu controle", dados preservados; a versão antiga do app não grava mais). O RLS foi validado direto no banco com 3 usuários reais numa transação desfeita (33 cenários: isolamento entre grupos, assinatura falsa, código lido/alterado direto, membro × administrador, último admin, saída do último membro, bloqueio após 5 códigos errados) — tudo conforme o esperado. A interface foi testada pelo usuário com duas contas (criar família, gerar código, entrar com a outra conta): funcionou. Veja "Grupos" na Architecture.
 
 **Pendente**
 - Recuperar senha só funciona com **SMTP próprio** configurado no Supabase (no plano gratuito o modelo "Reset Password" não é editável sem ele) e `{{ .Token }}` no modelo.
 - Login com Google (não implementado: exige OAuth + links de retorno).
-- Testar a interface da Fase 2 com duas contas (criar família, gerar código, entrar com a outra conta, trocar de família, sair/remover). Riscos conhecidos: contas de visitante podem ser criadas em série (limite de tentativas de código é por conta); `user_id` (autoria) de uma linha pode ser alterado por qualquer membro; se o último membro tem a conta apagada, o grupo fica órfão.
+- Fase 2: ainda sem teste manual de trocar de família, mudar papéis, remover membro e sair/apagar família (o banco já foi validado para esses casos). Riscos conhecidos: contas de visitante podem ser criadas em série (limite de tentativas de código é por conta); `user_id` (autoria) de uma linha pode ser alterado por qualquer membro; se o último membro tem a conta apagada, o grupo fica órfão.
 - Painel: linha "A pagar neste mês ≈ R$ X" (previsão das fixas ainda não lançadas).
-- Chaves do Firebase antigo (`AIza...`, projeto `meu-dindin-c53bd`) continuam só no **histórico** do git (primeiro commit); os arquivos já foram removidos. Antes de tornar o repositório público: apagar esse projeto no Firebase/Google Cloud ou restringir as chaves (não reescrevemos o histórico).
-- Push: a branch `superbase` ainda não foi enviada ao `origin` (o usuário envia pelo GitHub Desktop). Existe `origin/limpeza-firebase` com o commit de limpeza, já trazido para cá por cherry-pick.
+- Firebase: o projeto antigo (`meu-dindin-c53bd`) foi **excluído pelo usuário** em 2026-12-19 e todo o legado saiu do código. As chaves `AIza...` que sobram no histórico do git (primeiro commit) já não valem nada.
+- Push: a branch `superbase` ainda não foi enviada ao `origin` (o usuário envia pelo GitHub Desktop). A branch `origin/limpeza-firebase` pode ser apagada no GitHub (o commit já foi trazido por cherry-pick).
 
 ## Commands
 
@@ -66,7 +66,7 @@ Database schema. **Data belongs to a group (família), not to a person**: the fo
 Feature-first layout under `lib/<feature>/{models,screens,services}`:
 
 - `app/` — `AppShell`, the post-login navigation shell (see below). No models/services.
-- `grupos/` — `Grupo`/`MembroGrupo`/`CodigoConvite` models; `GrupoService` (see "Grupos" below); screens `GruposScreen` (my families, create / join by code), `GrupoDetalheScreen` (rename, invite code, members and roles, leave, delete); widget `BarraGrupo` (slim strip under the visitor warning with the active family; tap opens the switcher sheet).
+- `grupos/` — `Grupo`/`MembroGrupo`/`CodigoConvite` models; `GrupoService` (see "Grupos" below); screens `GruposScreen` (my families, create / join by code, rename for admins), `GrupoDetalheScreen` (rename, invite code, members and roles, leave, delete); widget `BarraGrupo` (slim strip under the visitor warning with the active family; tap opens the switcher sheet).
 - `auth/` — `AuthService` (wraps Supabase Auth); screens `LoginScreen` (e-mail/senha + "Entrar como visitante"), `CriarContaScreen` (cadastro normal, or `vincular: true` to turn the current visitor into an e-mail account **keeping the same user id, so all data stays**), `RecuperarSenhaScreen` (two steps, by 6-digit code, no deep link); `validadores.dart` (e-mail/senha validators); widgets `AvisoVisitante` (slim top strip shown by `AppShell` while the user is anonymous) and `sairDaConta(context)` (logout with confirmation — a visitor is warned that data is lost and offered "Criar conta").
 - `config/` — `supabase_config.dart`: URL/key constants and the global `supabase` getter (`Supabase.instance.client`).
 - `financeiro/` — `Lancamento` and `Categoria` models; `LancamentoService` and `CategoriaService`; screens for a single lançamento (`LancamentoFormScreen`) and for managing categories (`CategoriasScreen`, `CategoriaFormScreen`).
@@ -98,6 +98,10 @@ Things that are easy to trip over:
 - `_renovarSessaoSeExpirada` (main.dart) refreshes an expired saved session before any Realtime stream opens (an expired JWT makes streams fail with `InvalidJWTToken`). Offline → keeps the session; server rejects the refresh token → local sign-out.
 - `AuthService.usuarioId` is `null` when signed out; the services assume they are only called while authenticated **and with a loaded group** (`GrupoService.idAtivo` throws `ErroApp('Nenhuma família selecionada')` otherwise; `AppShell` guarantees that before showing any tab).
 - Never use the `service_role` key in the app; if a key was ever committed by mistake, rotate it in the Supabase dashboard.
+
+## License
+
+MIT ([LICENSE](LICENSE)), in the name of the GitHub handle `rodrigoparolin80-droid`; change the holder if a real name is preferred before publishing.
 
 ## Lints
 
