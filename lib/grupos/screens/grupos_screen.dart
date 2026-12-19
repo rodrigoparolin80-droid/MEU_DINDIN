@@ -3,7 +3,7 @@ import '../services/grupo_service.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
 import 'grupo_detalhe_screen.dart';
 
-/// Lista das famílias do usuário, com atalhos pra criar uma nova ou entrar
+/// Lista dos grupos do usuário, com atalhos pra criar um novo ou entrar
 /// em uma com código de convite.
 class GruposScreen extends StatelessWidget {
   const GruposScreen({super.key});
@@ -11,8 +11,8 @@ class GruposScreen extends StatelessWidget {
   Future<void> _criar(BuildContext context) async {
     final nome = await _pedirTexto(
       context,
-      titulo: 'Nova família',
-      rotulo: 'Nome (ex.: Família Silva)',
+      titulo: 'Novo grupo',
+      rotulo: 'Nome (ex.: Casa, Viagem, Trabalho)',
       acao: 'Criar',
     );
     if (nome == null || !context.mounted) return;
@@ -20,7 +20,7 @@ class GruposScreen extends StatelessWidget {
     try {
       await GrupoService().criar(nome);
       if (!context.mounted) return;
-      _aviso(context, 'Família criada. Agora você está nela.');
+      _aviso(context, 'Grupo criado. Agora você está nele.');
     } catch (e) {
       if (context.mounted) _aviso(context, '$e');
     }
@@ -29,9 +29,9 @@ class GruposScreen extends StatelessWidget {
   Future<void> _entrar(BuildContext context) async {
     final codigo = await _pedirTexto(
       context,
-      titulo: 'Entrar numa família',
+      titulo: 'Entrar num grupo',
       rotulo: 'Código de convite',
-      dica: 'Peça o código a quem administra a família.',
+      dica: 'Peça o código a quem administra o grupo.',
       acao: 'Entrar',
       maiusculas: true,
     );
@@ -40,7 +40,7 @@ class GruposScreen extends StatelessWidget {
     try {
       await GrupoService().entrar(codigo);
       if (!context.mounted) return;
-      _aviso(context, 'Pronto! Você entrou na família.');
+      _aviso(context, 'Pronto! Você entrou no grupo.');
     } catch (e) {
       if (context.mounted) _aviso(context, '$e');
     }
@@ -51,7 +51,7 @@ class GruposScreen extends StatelessWidget {
     final service = GrupoService();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Famílias')),
+      appBar: AppBar(title: const Text('Grupos')),
       body: ListenableBuilder(
         listenable: Listenable.merge([service.grupos, service.grupoAtivoId]),
         builder: (context, _) {
@@ -76,7 +76,7 @@ class GruposScreen extends StatelessWidget {
                         IconButton(
                           icon: const Icon(Icons.edit_outlined),
                           tooltip: 'Renomear',
-                          onPressed: () => renomearFamilia(context, g.id, g.nome),
+                          onPressed: () => renomearGrupo(context, g.id, g.nome),
                         ),
                       if (g.id == ativo)
                         const Chip(
@@ -106,7 +106,7 @@ class GruposScreen extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () => _criar(context),
                       icon: const Icon(Icons.add),
-                      label: const Text('Criar família'),
+                      label: const Text('Criar grupo'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _entrar(context),
@@ -119,10 +119,10 @@ class GruposScreen extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Text(
-                  'Cada família tem os próprios lançamentos, categorias e '
-                  'caixinhas. Quem está na família vê e edita tudo dela. '
+                  'Cada grupo tem os próprios lançamentos, categorias e '
+                  'caixinhas. Quem está no grupo vê e edita tudo dele. '
                   'Você pode ter um controle só seu e participar de outras '
-                  'famílias ao mesmo tempo.',
+                  'grupos ao mesmo tempo.',
                   style: TextStyle(color: Colors.black54),
                 ),
               ),
@@ -234,10 +234,10 @@ class _DialogoTextoState extends State<_DialogoTexto> {
 }
 
 /// Pede o novo nome e renomeia (só administrador). Usado pela lista e pela
-/// tela da família. Mostra o resultado numa mensagem.
-Future<void> renomearFamilia(
+/// tela do grupo. Mostra o resultado numa mensagem.
+Future<void> renomearGrupo(
     BuildContext context, String grupoId, String nomeAtual) async {
-  final nome = await pedirNomeDaFamilia(context, nomeAtual);
+  final nome = await pedirNomeDoGrupo(context, nomeAtual);
   if (nome == null || nome == nomeAtual || !context.mounted) return;
 
   try {
@@ -248,8 +248,8 @@ Future<void> renomearFamilia(
   }
 }
 
-/// Diálogo do novo nome da família.
-Future<String?> pedirNomeDaFamilia(BuildContext context, String atual) {
+/// Diálogo do novo nome do grupo.
+Future<String?> pedirNomeDoGrupo(BuildContext context, String atual) {
   return showDialog<String>(
     context: context,
     builder: (_) => _DialogoNome(atual: atual),
@@ -276,7 +276,7 @@ class _DialogoNomeState extends State<_DialogoNome> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Renomear família'),
+      title: const Text('Renomear grupo'),
       content: TextField(
         controller: _controller,
         autofocus: true,

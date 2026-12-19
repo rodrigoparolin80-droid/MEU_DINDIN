@@ -3,8 +3,8 @@ import '../models/grupo.dart';
 import '../screens/grupos_screen.dart';
 import '../services/grupo_service.dart';
 
-/// Faixa fina no topo do app com a família ativa. Tocar abre a lista pra
-/// trocar de família (ou criar/entrar/gerenciar).
+/// Faixa fina no topo do app com o grupo ativo. Tocar abre a lista pra
+/// trocar de grupo (ou criar/entrar/gerenciar).
 class BarraGrupo extends StatelessWidget {
   const BarraGrupo({super.key});
 
@@ -101,7 +101,7 @@ class _SeletorGrupo extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: Text(
-                    'Qual família você quer ver?',
+                    'Qual grupo você quer ver?',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -124,7 +124,7 @@ class _SeletorGrupo extends StatelessWidget {
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Gerenciar famílias'),
+                  title: const Text('Gerenciar grupos'),
                   subtitle: const Text('Criar, entrar com código, membros'),
                   onTap: () {
                     final navegador = Navigator.of(context);

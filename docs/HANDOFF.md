@@ -44,3 +44,9 @@ flutter run -d <dispositivo>   # flutter devices lista os disponíveis
 flutter analyze
 flutter test
 ```
+
+## Atualização: "família" virou "grupo"
+
+Na interface, "família" agora se chama **grupo** (serve para quem controla o dinheiro sozinho, em casal, com amigos etc.). Só os textos mudaram; no banco e no código as tabelas e funções já eram `grupos`. O grupo pessoal continua "Meu controle" e pode ser renomeado por quem administra.
+
+Ao cadastrar uma despesa/receita fixa nova, há a opção **"Lançar também neste mês"** (ligada por padrão): cria o lançamento do mês no dia escolhido, já ligado ao cadastro fixo (`fixo_id`).

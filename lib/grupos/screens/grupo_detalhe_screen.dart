@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import '../models/grupo.dart';
 import '../services/grupo_service.dart';
 import '../../auth/services/auth_service.dart';
-import 'grupos_screen.dart' show renomearFamilia;
+import 'grupos_screen.dart' show renomearGrupo;
 
-/// Uma família: nome, convite (só administrador), membros e saída.
+/// Um grupo: nome, convite (só administrador), membros e saída.
 class GrupoDetalheScreen extends StatefulWidget {
   final String grupoId;
 
@@ -86,7 +86,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
       final ok = await _confirmar(
         titulo: 'Gerar um novo código?',
         texto: 'O código atual deixa de funcionar. Quem já entrou continua '
-            'na família.',
+            'no grupo.',
         acao: 'Gerar novo',
       );
       if (!ok) return;
@@ -117,9 +117,9 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
 
   Future<void> _remover(MembroGrupo m) async {
     final confirmou = await _confirmar(
-      titulo: 'Remover da família?',
+      titulo: 'Remover do grupo?',
       texto: '${m.email ?? 'Esta pessoa'} deixa de ver e editar os dados '
-          'desta família. O que ela lançou continua aqui.',
+          'deste grupo. O que ela lançou continua aqui.',
       acao: 'Remover',
       perigo: true,
     );
@@ -132,10 +132,10 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
   Future<void> _sair(Grupo grupo, int qtdMembros) async {
     final sozinho = qtdMembros <= 1;
     final confirmou = await _confirmar(
-      titulo: sozinho ? 'Sair e apagar a família?' : 'Sair da família?',
+      titulo: sozinho ? 'Sair e apagar o grupo?' : 'Sair do grupo?',
       texto: sozinho
           ? 'Você é a única pessoa aqui. Ao sair, "${grupo.nome}" e TODOS os '
-              'lançamentos, categorias e caixinhas dela serão apagados.'
+              'lançamentos, categorias e caixinhas dele serão apagados.'
           : 'Você deixa de ver os dados de "${grupo.nome}". Os outros '
               'membros continuam com tudo.',
       acao: sozinho ? 'Sair e apagar' : 'Sair',
@@ -149,9 +149,9 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
 
   Future<void> _excluir(Grupo grupo) async {
     final confirmou = await _confirmar(
-      titulo: 'Apagar a família?',
+      titulo: 'Apagar o grupo?',
       texto: '"${grupo.nome}" e TODOS os lançamentos, categorias e caixinhas '
-          'dela serão apagados para todos os membros. Não dá para desfazer.',
+          'dele serão apagados para todos os membros. Não dá para desfazer.',
       acao: 'Apagar tudo',
       perigo: true,
     );
@@ -170,8 +170,8 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
         if (grupo == null) {
           // Saiu/apagou: a lista já não tem mais este grupo.
           return Scaffold(
-            appBar: AppBar(title: const Text('Família')),
-            body: const Center(child: Text('Esta família não existe mais.')),
+            appBar: AppBar(title: const Text('Grupo')),
+            body: const Center(child: Text('Este grupo não existe mais.')),
           );
         }
 
@@ -184,7 +184,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Renomear',
                   onPressed:
-                      _ocupado ? null : () => renomearFamilia(context, grupo.id, grupo.nome),
+                      _ocupado ? null : () => renomearGrupo(context, grupo.id, grupo.nome),
                 ),
             ],
           ),
@@ -200,11 +200,11 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton.icon(
                         onPressed: () =>
-                            renomearFamilia(context, grupo.id, grupo.nome),
+                            renomearGrupo(context, grupo.id, grupo.nome),
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(grupo.pessoal
                             ? 'Renomear (conta principal)'
-                            : 'Renomear família'),
+                            : 'Renomear grupo'),
                       ),
                     ),
                   ),
@@ -214,7 +214,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
                       'Para convidar alguém, peça o código a quem administra '
-                      'a família.',
+                      'o grupo.',
                       style: TextStyle(color: Colors.black54),
                     ),
                   ),
@@ -245,7 +245,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
             const SizedBox(height: 4),
             const Text(
               'Passe o código a quem vai entrar. Quem entra vê e edita tudo '
-              'desta família. O código vale por 7 dias.',
+              'deste grupo. O código vale por 7 dias.',
               style: TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 12),
@@ -366,7 +366,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                           const PopupMenuItem(
                             value: 'remover',
                             child: Text(
-                              'Remover da família',
+                              'Remover do grupo',
                               style: TextStyle(color: Colors.red),
                             ),
                           ),
@@ -384,7 +384,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                   OutlinedButton.icon(
                     onPressed: () => _sair(grupo, membros.length),
                     icon: const Icon(Icons.logout),
-                    label: const Text('Sair da família'),
+                    label: const Text('Sair do grupo'),
                   ),
                   if (grupo.ehAdministrador)
                     OutlinedButton.icon(
@@ -392,7 +392,7 @@ class _GrupoDetalheScreenState extends State<GrupoDetalheScreen> {
                           foregroundColor: Colors.red),
                       onPressed: () => _excluir(grupo),
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Apagar família'),
+                      label: const Text('Apagar grupo'),
                     ),
                 ],
               ),

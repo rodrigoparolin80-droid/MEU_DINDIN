@@ -5,7 +5,7 @@ import '../../auth/services/auth_service.dart';
 import '../../config/supabase_config.dart';
 import '../../shared/erro_app.dart';
 
-/// Grupos (famílias) do usuário e o grupo ATIVO: o que a tela mostra e onde
+/// Grupos do usuário e o grupo ATIVO: o que a tela mostra e onde
 /// os lançamentos novos são gravados. Os outros services leem [idAtivo].
 ///
 /// O usuário pode estar em vários grupos, mas só um fica ativo por vez; a
@@ -39,7 +39,7 @@ class GrupoService {
   /// o AppShell só mostra as telas depois de [carregar], então não é null ali.
   String get idAtivo {
     final id = grupoAtivoId.value;
-    if (id == null) throw const ErroApp('Nenhuma família selecionada');
+    if (id == null) throw const ErroApp('Nenhum grupo selecionado');
     return id;
   }
 
@@ -96,7 +96,7 @@ class GrupoService {
       grupoAtivoId.value = escolhido;
       await _lembrar(escolhido);
     } catch (e) {
-      throw erroDe('Erro ao carregar as famílias', e);
+      throw erroDe('Erro ao carregar os grupos', e);
     }
   }
 
@@ -114,7 +114,7 @@ class GrupoService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_chavePreferencia(usuario), grupoId);
     } catch (e) {
-      debugPrint('Não foi possível lembrar a família ativa: $e');
+      debugPrint('Não foi possível lembrar o grupo ativo: $e');
     }
   }
 
@@ -128,29 +128,29 @@ class GrupoService {
   /// Atualiza a lista (nomes, papéis, quantidade de membros) sem trocar o grupo.
   Future<void> atualizar() => _recarregar();
 
-  /// Cria uma família nova (você vira administrador) e passa a usá-la.
+  /// Cria um grupo novo (você vira administrador) e passa a usá-lo.
   Future<String> criar(String nome) async {
     try {
       final id = await supabase.rpc('criar_grupo', params: {'p_nome': nome});
       await _recarregar(preferido: id as String);
       return id;
     } catch (e) {
-      throw erroDe('Erro ao criar a família', e);
+      throw erroDe('Erro ao criar o grupo', e);
     }
   }
 
-  /// Entra numa família com o código de convite e passa a usá-la.
+  /// Entra num grupo com o código de convite e passa a usá-lo.
   Future<String> entrar(String codigo) async {
     final String? id;
     try {
       id = await supabase.rpc('entrar_no_grupo', params: {'p_codigo': codigo})
           as String?;
     } catch (e) {
-      throw erroDe('Erro ao entrar na família', e);
+      throw erroDe('Erro ao entrar no grupo', e);
     }
     if (id == null) {
       throw const ErroApp('Código inválido ou vencido. Peça um novo a quem '
-          'administra a família.');
+          'administra o grupo.');
     }
     await _recarregar(preferido: id);
     return id;
@@ -194,7 +194,7 @@ class GrupoService {
 
   Future<void> renomear(String grupoId, String nome) async {
     final novo = nome.trim();
-    if (novo.isEmpty) throw const ErroApp('Dê um nome para a família');
+    if (novo.isEmpty) throw const ErroApp('Dê um nome para o grupo');
     try {
       final alteradas = await supabase
           .from('grupos')
@@ -202,25 +202,25 @@ class GrupoService {
           .eq('id', grupoId)
           .select('id');
       if (alteradas.isEmpty) {
-        throw const ErroApp('Só quem administra a família pode renomear');
+        throw const ErroApp('Só quem administra o grupo pode renomear');
       }
       await _recarregar();
     } catch (e) {
-      throw erroDe('Erro ao renomear a família', e);
+      throw erroDe('Erro ao renomear o grupo', e);
     }
   }
 
-  /// Sai da família. Se era a única pessoa, a família e os dados dela somem.
+  /// Sai do grupo. Se era a única pessoa, o grupo e os dados dele somem.
   Future<void> sair(String grupoId) async {
     try {
       await supabase.rpc('sair_do_grupo', params: {'p_grupo': grupoId});
       await _recarregar();
     } catch (e) {
-      throw erroDe('Erro ao sair da família', e);
+      throw erroDe('Erro ao sair do grupo', e);
     }
   }
 
-  /// Apaga a família e TODOS os dados dela (só administrador).
+  /// Apaga o grupo e TODOS os dados dele (só administrador).
   Future<void> excluir(String grupoId) async {
     try {
       final apagadas = await supabase
@@ -229,11 +229,11 @@ class GrupoService {
           .eq('id', grupoId)
           .select('id');
       if (apagadas.isEmpty) {
-        throw const ErroApp('Só quem administra a família pode apagá-la');
+        throw const ErroApp('Só quem administra o grupo pode apagá-lo');
       }
       await _recarregar();
     } catch (e) {
-      throw erroDe('Erro ao apagar a família', e);
+      throw erroDe('Erro ao apagar o grupo', e);
     }
   }
 

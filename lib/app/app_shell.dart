@@ -53,8 +53,8 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  /// Conteúdo da aba atual, com a faixa da família ativa em cima. A chave
-  /// muda quando troca de família, então as telas são recriadas e os streams
+  /// Conteúdo da aba atual, com a faixa do grupo ativo em cima. A chave
+  /// muda quando troca de grupo, então as telas são recriadas e os streams
   /// reabrem já no novo grupo.
   Widget _conteudo() {
     return AvisoVisitante(

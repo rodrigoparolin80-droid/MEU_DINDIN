@@ -7,7 +7,7 @@ PapelGrupo _lerPapel(Object? valor) => PapelGrupo.values.firstWhere(
       orElse: () => PapelGrupo.membro,
     );
 
-/// Um grupo (família) do qual o usuário participa. Os dados do app
+/// Um grupo do qual o usuário participa. Os dados do app
 /// (lançamentos, categorias, caixinhas...) pertencem ao grupo.
 class Grupo {
   final String id;

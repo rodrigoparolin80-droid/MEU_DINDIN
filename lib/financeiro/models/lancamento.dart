@@ -25,7 +25,7 @@ class Lancamento {
   /// antigos ficam sem vínculo (null).
   final String? fixoId;
 
-  /// Grupo (família) dono do lançamento. Só leitura: o service grava o grupo
+  /// Grupo (grupo) dono do lançamento. Só leitura: o service grava o grupo
   /// ativo no insert. Serve pra filtrar no app, já que o stream do Supabase
   /// aceita um filtro só (usado pela data).
   final String? grupoId;

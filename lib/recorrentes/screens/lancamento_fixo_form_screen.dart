@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../financeiro/models/categoria.dart';
 import '../../financeiro/models/lancamento.dart';
 import '../../financeiro/services/categoria_service.dart';
+import '../../financeiro/services/lancamento_service.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
 import '../models/lancamento_fixo.dart';
 import '../services/lancamento_fixo_service.dart';
@@ -33,6 +34,7 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
   String? _categoriaId;
   int _diaDoMes = 1;
   bool _valorVariavel = false;
+  bool _lancarNoMes = true;
   bool _salvando = false;
 
   bool get _ehReceita => widget.existente?.tipo == TipoLancamento.receita ||
@@ -75,14 +77,29 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
     setState(() => _salvando = true);
     try {
       if (existente == null) {
-        await _lancamentoFixoService.criar(LancamentoFixo.novo(
-          nome: _nomeController.text.trim(),
+        final nome = _nomeController.text.trim();
+        final fixoId = await _lancamentoFixoService.criar(LancamentoFixo.novo(
+          nome: nome,
           categoriaId: _categoriaId!,
           valor: valor,
           tipo: widget.tipo,
           diaDoMes: _diaDoMes,
           valorVariavel: _valorVariavel,
         ));
+        if (_lancarNoMes) {
+          // Dia do cadastro, limitado ao último dia do mês (ex.: 31 em abril).
+          final hoje = DateTime.now();
+          final ultimoDia = DateTime(hoje.year, hoje.month + 1, 0).day;
+          final dia = _diaDoMes > ultimoDia ? ultimoDia : _diaDoMes;
+          await LancamentoService().criar(Lancamento.novo(
+            data: DateTime(hoje.year, hoje.month, dia),
+            categoriaId: _categoriaId!,
+            valor: valor,
+            tipo: widget.tipo,
+            descricao: nome,
+            fixoId: fixoId,
+          ));
+        }
       } else {
         await _lancamentoFixoService.atualizar(
           existente.id,
@@ -205,7 +222,20 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
                   .toList(),
               onChanged: (v) => setState(() => _diaDoMes = v!),
             ),
-            SizedBox(height: 24),
+            if (!ehEdicao)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Lançar também neste mês'),
+                subtitle: Text(
+                  _valorVariavel
+                      ? 'Registra já com a estimativa; ajuste o valor depois '
+                          'se a fatura vier diferente.'
+                      : 'Já registra o lançamento deste mês no dia escolhido.',
+                ),
+                value: _lancarNoMes,
+                onChanged: (v) => setState(() => _lancarNoMes = v),
+              ),
+            SizedBox(height: 16),
             FilledButton(
               onPressed: _salvando ? null : _salvar,
               child: _salvando

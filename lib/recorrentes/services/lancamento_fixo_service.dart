@@ -35,13 +35,14 @@ class LancamentoFixoService {
   Stream<List<LancamentoFixo>> receitasFixasStream() =>
       _streamPorTipo(TipoLancamento.receita);
 
-  /// Criar novo cadastro fixo
-  Future<void> criar(LancamentoFixo lancamentoFixo) async {
+  /// Criar novo cadastro fixo. Devolve o id criado.
+  Future<String> criar(LancamentoFixo lancamentoFixo) async {
     try {
-      await supabase.from(_tabela).insert({
+      final linha = await supabase.from(_tabela).insert({
         ...lancamentoFixo.toMap(),
         'grupo_id': GrupoService().idAtivo,
-      });
+      }).select('id').single();
+      return linha['id'] as String;
     } catch (e) {
       throw erroDe('Erro ao criar cadastro fixo', e);
     }
