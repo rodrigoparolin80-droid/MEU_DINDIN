@@ -54,6 +54,8 @@ class _CategoriasScreenState extends State<CategoriasScreen>
 
     if (confirmou == true) {
       await _categoriaService.deletarCategoria(categoria.id);
+      // Exclusões não chegam pelo Realtime com filtro: reabre o stream.
+      if (mounted) setState(() {});
     }
   }
 

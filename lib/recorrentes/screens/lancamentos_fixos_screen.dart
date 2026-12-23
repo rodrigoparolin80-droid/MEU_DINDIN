@@ -117,6 +117,8 @@ class _LancamentosFixosScreenState extends State<LancamentosFixosScreen> {
 
     if (confirmou == true) {
       await _lancamentoFixoService.deletar(lancamentoFixo.id);
+      // Exclusões não chegam pelo Realtime com filtro: reabre o stream.
+      if (mounted) setState(() {});
     }
   }
 

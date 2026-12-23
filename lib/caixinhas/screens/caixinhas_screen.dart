@@ -111,13 +111,18 @@ class _CaixinhasScreenState extends State<CaixinhasScreen> {
                         ),
                     ],
                   ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => CaixinhaDetalheScreen(
-                        caixinhaId: caixinha.id,
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CaixinhaDetalheScreen(
+                          caixinhaId: caixinha.id,
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                    // Se a caixinha foi encerrada lá dentro, o Realtime não
+                    // avisa (exclusão com filtro): reabre o stream.
+                    if (mounted) setState(() {});
+                  },
                 ),
               );
             },

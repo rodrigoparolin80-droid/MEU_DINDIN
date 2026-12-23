@@ -178,6 +178,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (confirmou == true) {
       await _lancamentoService.deletar(lancamento.id);
+      // O Realtime do Supabase não avisa exclusões quando o stream tem filtro
+      // (aqui, por data): reabre o stream pra lista e o saldo atualizarem.
+      if (mounted) {
+        setState(() {
+          _lancamentosStream =
+              _lancamentoService.lancamentosDoMesStream(_mesSelecionado);
+        });
+      }
     }
   }
 
