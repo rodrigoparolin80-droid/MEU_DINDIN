@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/lancamento.dart';
+import '../repetidos.dart';
 import '../../config/supabase_config.dart';
 import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
@@ -89,6 +90,33 @@ class LancamentoService {
       }
       return lista.toList();
     });
+  }
+
+  /// Lançamentos do grupo ativo que parecem ser o mesmo que [lancamento]
+  /// (veja [ehRepetido]). Consulta o banco na hora, então enxerga também o que
+  /// outra pessoa do grupo acabou de lançar.
+  Future<List<Lancamento>> repetidos(
+    Lancamento lancamento, {
+    bool contaFixa = false,
+  }) async {
+    final data = lancamento.data;
+    try {
+      final linhas = await supabase
+          .from(_tabela)
+          .select()
+          .eq('grupo_id', GrupoService().idAtivo)
+          .eq('tipo', lancamento.tipo.name)
+          .gte('data', instanteParaBanco(DateTime(data.year, data.month, 1)))
+          .lt('data', instanteParaBanco(DateTime(data.year, data.month + 1, 1)))
+          .order('data', ascending: false);
+
+      return linhas
+          .map(Lancamento.fromMap)
+          .where((l) => ehRepetido(lancamento, l, contaFixa: contaFixa))
+          .toList();
+    } catch (e) {
+      throw erroDe('Erro ao conferir se já foi lançado', e);
+    }
   }
 
   /// Criar novo lançamento

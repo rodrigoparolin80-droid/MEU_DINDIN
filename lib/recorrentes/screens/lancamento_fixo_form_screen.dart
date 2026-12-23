@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../auth/services/auth_service.dart';
 import '../../financeiro/models/categoria.dart';
 import '../../financeiro/models/lancamento.dart';
+import '../../financeiro/repetidos.dart';
 import '../../financeiro/services/categoria_service.dart';
 import '../../financeiro/services/lancamento_service.dart';
+import '../../shared/utils/texto.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
+import '../../shared/widgets/aviso_repetido.dart';
 import '../models/lancamento_fixo.dart';
 import '../services/lancamento_fixo_service.dart';
 
@@ -61,7 +65,46 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
     super.dispose();
   }
 
+  /// Confere antes de gravar qualquer coisa: primeiro o cadastro fixo, depois
+  /// o lançamento deste mês (quando "Lançar também neste mês" está ligado).
+  /// Devolve false quando é pra voltar ao formulário sem salvar.
+  Future<bool> _podeSalvar(LancamentoFixo cadastro, Lancamento? doMes) async {
+    final existente = widget.existente;
+    if (existente == null || !mesmoTexto(existente.nome, cadastro.nome)) {
+      final repetidos = await _lancamentoFixoService.repetidos(cadastro);
+      if (!mounted) return false;
+      if (repetidos.isNotEmpty) {
+        final confirmou = await confirmarRepetido(
+          context,
+          titulo: 'Já está cadastrada',
+          existentes: [
+            for (final f in repetidos) '${f.nome} · todo dia ${f.diaDoMes}',
+          ],
+        );
+        if (!confirmou || !mounted) return false;
+      }
+    }
+
+    if (doMes == null) return true;
+
+    final lancados =
+        await LancamentoService().repetidos(doMes, contaFixa: true);
+    if (!mounted) return false;
+    if (lancados.isEmpty) return true;
+
+    final usuario = AuthService().usuarioId;
+    return confirmarRepetido(
+      context,
+      titulo: 'Parece que já foi lançado neste mês',
+      existentes: [
+        for (final l in lancados) descreverLancamento(l, usuarioAtual: usuario),
+      ],
+      dica: 'Pra só cadastrar, volte e desligue "Lançar também neste mês".',
+    );
+  }
+
   Future<void> _salvar() async {
+    if (_salvando) return; // toque duplo no Salvar
     if (!_formKey.currentState!.validate()) return;
 
     if (_categoriaId == null) {
@@ -72,45 +115,51 @@ class _LancamentoFixoFormScreenState extends State<LancamentoFixoFormScreen> {
     }
 
     final valor = double.parse(_valorController.text.replaceAll(',', '.'));
+    final nome = _nomeController.text.trim();
     final existente = widget.existente;
-
-    setState(() => _salvando = true);
-    try {
-      if (existente == null) {
-        final nome = _nomeController.text.trim();
-        final fixoId = await _lancamentoFixoService.criar(LancamentoFixo.novo(
-          nome: nome,
-          categoriaId: _categoriaId!,
-          valor: valor,
-          tipo: widget.tipo,
-          diaDoMes: _diaDoMes,
-          valorVariavel: _valorVariavel,
-        ));
-        if (_lancarNoMes) {
-          // Dia do cadastro, limitado ao último dia do mês (ex.: 31 em abril).
-          final hoje = DateTime.now();
-          final ultimoDia = DateTime(hoje.year, hoje.month + 1, 0).day;
-          final dia = _diaDoMes > ultimoDia ? ultimoDia : _diaDoMes;
-          await LancamentoService().criar(Lancamento.novo(
-            data: DateTime(hoje.year, hoje.month, dia),
+    final cadastro = existente == null
+        ? LancamentoFixo.novo(
+            nome: nome,
             categoriaId: _categoriaId!,
             valor: valor,
             tipo: widget.tipo,
-            descricao: nome,
-            fixoId: fixoId,
-          ));
-        }
-      } else {
-        await _lancamentoFixoService.atualizar(
-          existente.id,
-          existente.copyWith(
-            nome: _nomeController.text.trim(),
+            diaDoMes: _diaDoMes,
+            valorVariavel: _valorVariavel,
+          )
+        : existente.copyWith(
+            nome: nome,
             categoriaId: _categoriaId,
             valor: valor,
             diaDoMes: _diaDoMes,
             valorVariavel: _valorVariavel,
-          ),
-        );
+          );
+
+    Lancamento? doMes;
+    if (existente == null && _lancarNoMes) {
+      // Dia do cadastro, limitado ao último dia do mês (ex.: 31 em abril).
+      final hoje = DateTime.now();
+      final ultimoDia = DateTime(hoje.year, hoje.month + 1, 0).day;
+      final dia = _diaDoMes > ultimoDia ? ultimoDia : _diaDoMes;
+      doMes = Lancamento.novo(
+        data: DateTime(hoje.year, hoje.month, dia),
+        categoriaId: _categoriaId!,
+        valor: valor,
+        tipo: widget.tipo,
+        descricao: nome,
+      );
+    }
+
+    setState(() => _salvando = true);
+    try {
+      if (!await _podeSalvar(cadastro, doMes)) return;
+
+      if (existente == null) {
+        final fixoId = await _lancamentoFixoService.criar(cadastro);
+        if (doMes != null) {
+          await LancamentoService().criar(doMes.copyWith(fixoId: fixoId));
+        }
+      } else {
+        await _lancamentoFixoService.atualizar(existente.id, cadastro);
       }
 
       if (mounted) Navigator.of(context).pop(true);

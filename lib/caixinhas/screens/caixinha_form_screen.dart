@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../shared/utils/texto.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
+import '../../shared/widgets/aviso_repetido.dart';
 import '../models/caixinha.dart';
 import '../services/caixinha_service.dart';
 
@@ -83,7 +86,38 @@ class _CaixinhaFormScreenState extends State<CaixinhaFormScreen> {
     }
   }
 
+  String _formatarMoeda(double valor) {
+    return NumberFormat.currency(
+      locale: 'pt_BR',
+      symbol: 'R\$ ',
+      decimalDigits: 2,
+    ).format(valor);
+  }
+
+  /// Confere se já existe caixinha com o mesmo nome e, se existir, pergunta.
+  /// Devolve false quando é pra voltar ao formulário sem salvar.
+  Future<bool> _podeSalvar(Caixinha caixinha) async {
+    final existente = widget.existente;
+    if (existente != null && mesmoTexto(existente.nome, caixinha.nome)) {
+      return true;
+    }
+
+    final repetidas = await _caixinhaService.repetidas(caixinha);
+    if (!mounted) return false;
+    if (repetidas.isEmpty) return true;
+
+    return confirmarRepetido(
+      context,
+      titulo: 'Já existe caixinha com esse nome',
+      existentes: [
+        for (final c in repetidas)
+          '${c.icone}  ${c.nome} · ${_formatarMoeda(c.saldoAtual)} guardado',
+      ],
+    );
+  }
+
   Future<void> _salvar() async {
+    if (_salvando) return; // toque duplo no Salvar
     if (!_formKey.currentState!.validate()) return;
 
     final valorAlvoTexto = _valorAlvoController.text.trim();
@@ -93,23 +127,18 @@ class _CaixinhaFormScreenState extends State<CaixinhaFormScreen> {
     final icone = _iconeController.text.trim();
     final existente = widget.existente;
 
-    setState(() => _salvando = true);
-    try {
-      if (existente == null) {
-        await _caixinhaService.criar(Caixinha.novo(
-          nome: _nomeController.text.trim(),
-          tipo: _tipo,
-          valorAlvo: valorAlvo,
-          dataPrazo: _dataPrazo,
-          icone: icone.isEmpty ? _iconesPorTipo[_tipo]! : icone,
-        ));
-      } else {
-        // Não usa copyWith aqui: valorAlvo/dataPrazo podem ter sido
-        // apagados (voltar pra null), e copyWith não distingue "sem
-        // mudança" de "limpar o campo".
-        await _caixinhaService.atualizar(
-          existente.id,
-          Caixinha(
+    // Não usa copyWith na edição: valorAlvo/dataPrazo podem ter sido apagados
+    // (voltar pra null), e copyWith não distingue "sem mudança" de "limpar o
+    // campo".
+    final caixinha = existente == null
+        ? Caixinha.novo(
+            nome: _nomeController.text.trim(),
+            tipo: _tipo,
+            valorAlvo: valorAlvo,
+            dataPrazo: _dataPrazo,
+            icone: icone.isEmpty ? _iconesPorTipo[_tipo]! : icone,
+          )
+        : Caixinha(
             id: existente.id,
             nome: _nomeController.text.trim(),
             tipo: _tipo,
@@ -118,8 +147,16 @@ class _CaixinhaFormScreenState extends State<CaixinhaFormScreen> {
             dataPrazo: _dataPrazo,
             icone: icone.isEmpty ? _iconesPorTipo[_tipo]! : icone,
             criadoEm: existente.criadoEm,
-          ),
-        );
+          );
+
+    setState(() => _salvando = true);
+    try {
+      if (!await _podeSalvar(caixinha)) return;
+
+      if (existente == null) {
+        await _caixinhaService.criar(caixinha);
+      } else {
+        await _caixinhaService.atualizar(existente.id, caixinha);
       }
 
       if (mounted) Navigator.of(context).pop(true);

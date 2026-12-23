@@ -4,6 +4,7 @@ import '../models/categoria.dart';
 import '../../config/supabase_config.dart';
 import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
+import '../../shared/utils/texto.dart';
 
 class CategoriaService {
   static final instance = CategoriaService._internal();
@@ -117,6 +118,25 @@ class CategoriaService {
     } catch (e) {
       debugPrint('Erro ao obter categoria: $e');
       return null;
+    }
+  }
+
+  /// Categorias do grupo ativo com o mesmo tipo e o mesmo nome de [categoria]
+  /// (sem contar ela própria, na edição).
+  Future<List<Categoria>> repetidas(Categoria categoria) async {
+    try {
+      final linhas = await supabase
+          .from(_tabela)
+          .select()
+          .eq('grupo_id', GrupoService().idAtivo)
+          .eq('tipo', categoria.tipo.name);
+
+      return _lerLista(linhas)
+          .where((c) =>
+              c.id != categoria.id && mesmoTexto(c.nome, categoria.nome))
+          .toList();
+    } catch (e) {
+      throw erroDe('Erro ao conferir se a categoria já existe', e);
     }
   }
 

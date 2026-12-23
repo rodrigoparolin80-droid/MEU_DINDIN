@@ -2,6 +2,7 @@ import '../models/caixinha.dart';
 import '../../config/supabase_config.dart';
 import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
+import '../../shared/utils/texto.dart';
 
 class CaixinhaService {
   static final instance = CaixinhaService._internal();
@@ -31,6 +32,24 @@ class CaixinhaService {
         .stream(primaryKey: ['id'])
         .eq('id', id)
         .map((linhas) => linhas.isEmpty ? null : Caixinha.fromMap(linhas.first));
+  }
+
+  /// Caixinhas do grupo ativo com o mesmo nome de [caixinha] (sem contar ela
+  /// própria, na edição).
+  Future<List<Caixinha>> repetidas(Caixinha caixinha) async {
+    try {
+      final linhas = await supabase
+          .from(_tabela)
+          .select()
+          .eq('grupo_id', GrupoService().idAtivo);
+
+      return linhas
+          .map(Caixinha.fromMap)
+          .where((c) => c.id != caixinha.id && mesmoTexto(c.nome, caixinha.nome))
+          .toList();
+    } catch (e) {
+      throw erroDe('Erro ao conferir se a caixinha já existe', e);
+    }
   }
 
   /// Criar nova caixinha (o saldo nasce zerado no banco)

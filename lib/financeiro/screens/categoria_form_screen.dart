@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../shared/utils/texto.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
+import '../../shared/widgets/aviso_repetido.dart';
 import '../models/categoria.dart';
 import '../services/categoria_service.dart';
 
@@ -62,29 +64,55 @@ class _CategoriaFormScreenState extends State<CategoriaFormScreen> {
     super.dispose();
   }
 
+  /// Confere se já existe categoria com o mesmo nome e, se existir, pergunta.
+  /// Devolve false quando é pra voltar ao formulário sem salvar.
+  Future<bool> _podeSalvar(Categoria categoria) async {
+    final existente = widget.existente;
+    if (existente != null && mesmoTexto(existente.nome, categoria.nome)) {
+      return true;
+    }
+
+    final repetidas = await _categoriaService.repetidas(categoria);
+    if (!mounted) return false;
+    if (repetidas.isEmpty) return true;
+
+    return confirmarRepetido(
+      context,
+      titulo: 'Já existe categoria com esse nome',
+      existentes: [for (final c in repetidas) '${c.icone}  ${c.nome}'],
+    );
+  }
+
   Future<void> _salvar() async {
+    if (_salvando) return; // toque duplo no Salvar
     if (!_formKey.currentState!.validate()) return;
 
     final existente = widget.existente;
     final icone = _iconeController.text.trim();
 
+    final categoria = existente == null
+        ? Categoria(
+            id: _categoriaService.gerarId(),
+            nome: _nomeController.text.trim(),
+            tipo: widget.tipo,
+            cor: _cor,
+            icone: icone.isEmpty ? '📌' : icone,
+            ordem: DateTime.now().millisecondsSinceEpoch,
+          )
+        : existente.copyWith(
+            nome: _nomeController.text.trim(),
+            cor: _cor,
+            icone: icone.isEmpty ? '📌' : icone,
+          );
+
     setState(() => _salvando = true);
     try {
+      if (!await _podeSalvar(categoria)) return;
+
       if (existente == null) {
-        await _categoriaService.criarCategoria(Categoria(
-          id: _categoriaService.gerarId(),
-          nome: _nomeController.text.trim(),
-          tipo: widget.tipo,
-          cor: _cor,
-          icone: icone.isEmpty ? '📌' : icone,
-          ordem: DateTime.now().millisecondsSinceEpoch,
-        ));
+        await _categoriaService.criarCategoria(categoria);
       } else {
-        await _categoriaService.atualizarCategoria(existente.copyWith(
-          nome: _nomeController.text.trim(),
-          cor: _cor,
-          icone: icone.isEmpty ? '📌' : icone,
-        ));
+        await _categoriaService.atualizarCategoria(categoria);
       }
 
       if (mounted) Navigator.of(context).pop(true);

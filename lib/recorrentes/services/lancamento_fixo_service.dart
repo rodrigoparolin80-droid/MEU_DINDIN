@@ -4,6 +4,7 @@ import '../../config/supabase_config.dart';
 import '../../grupos/services/grupo_service.dart';
 import '../../shared/erro_app.dart';
 import '../../shared/utils/banco.dart';
+import '../../shared/utils/texto.dart';
 
 class LancamentoFixoService {
   static final instance = LancamentoFixoService._internal();
@@ -34,6 +35,27 @@ class LancamentoFixoService {
   /// Stream das receitas fixas cadastradas, ordenadas pelo dia do mês
   Stream<List<LancamentoFixo>> receitasFixasStream() =>
       _streamPorTipo(TipoLancamento.receita);
+
+  /// Cadastros fixos do grupo ativo com o mesmo tipo e o mesmo nome de
+  /// [lancamentoFixo] (sem contar ele próprio, na edição).
+  Future<List<LancamentoFixo>> repetidos(LancamentoFixo lancamentoFixo) async {
+    try {
+      final linhas = await supabase
+          .from(_tabela)
+          .select()
+          .eq('grupo_id', GrupoService().idAtivo)
+          .eq('tipo', lancamentoFixo.tipo.name);
+
+      return linhas
+          .map(LancamentoFixo.fromMap)
+          .where((f) =>
+              f.id != lancamentoFixo.id &&
+              mesmoTexto(f.nome, lancamentoFixo.nome))
+          .toList();
+    } catch (e) {
+      throw erroDe('Erro ao conferir se já está cadastrado', e);
+    }
+  }
 
   /// Criar novo cadastro fixo. Devolve o id criado.
   Future<String> criar(LancamentoFixo lancamentoFixo) async {

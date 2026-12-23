@@ -30,6 +30,10 @@ class Lancamento {
   /// aceita um filtro só (usado pela data).
   final String? grupoId;
 
+  /// Quem criou o lançamento (só leitura; o banco preenche). Null quando a
+  /// conta da pessoa foi apagada.
+  final String? usuarioId;
+
   Lancamento({
     required this.id,
     required this.data,
@@ -42,6 +46,7 @@ class Lancamento {
     this.caixinhaId,
     this.fixoId,
     this.grupoId,
+    this.usuarioId,
   });
 
   /// Cria um novo lançamento sem ID (pra inserir no banco)
@@ -88,6 +93,7 @@ class Lancamento {
       caixinhaId: m['caixinha_id'] as String?,
       fixoId: m['fixo_id'] as String?,
       grupoId: m['grupo_id'] as String?,
+      usuarioId: m['user_id'] as String?,
     );
   }
 
@@ -132,6 +138,7 @@ class Lancamento {
       caixinhaId: caixinhaId ?? this.caixinhaId,
       fixoId: fixoId ?? this.fixoId,
       grupoId: grupoId,
+      usuarioId: usuarioId,
     );
   }
 }

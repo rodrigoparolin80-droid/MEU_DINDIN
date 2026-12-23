@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../auth/services/auth_service.dart';
+import '../../financeiro/models/categoria.dart';
+import '../../financeiro/models/lancamento.dart';
+import '../../financeiro/repetidos.dart';
+import '../../financeiro/services/lancamento_service.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
+import '../../shared/widgets/aviso_repetido.dart';
 import '../models/caixinha.dart';
 import '../services/caixinha_service.dart';
 import 'caixinha_form_screen.dart';
@@ -19,6 +25,18 @@ class CaixinhaDetalheScreen extends StatefulWidget {
 
 class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
   final _caixinhaService = CaixinhaService();
+
+  /// Aporte/resgate sendo gravado: trava os botões pra não registrar dois.
+  bool _movimentando = false;
+
+  /// Aberto uma vez só: criado no build, cada setState reabriria o Realtime.
+  late final Stream<Caixinha?> _caixinhaStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _caixinhaStream = _caixinhaService.caixinhaStream(widget.caixinhaId);
+  }
 
   String _formatarMoeda(double valor) {
     return NumberFormat.currency(
@@ -69,6 +87,38 @@ class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
       await _caixinhaService.deletar(caixinha);
       if (mounted) Navigator.of(context).pop();
     }
+  }
+
+  /// Confere se esta caixinha já teve hoje um aporte/resgate do mesmo valor e,
+  /// se teve, pergunta. Devolve false quando é pra desistir.
+  Future<bool> _podeMovimentar(
+    Caixinha caixinha,
+    double valor, {
+    required bool aporte,
+  }) async {
+    // O lançamento de verdade é criado pela função do banco, com data de agora.
+    final repetidos = await LancamentoService().repetidos(Lancamento.novo(
+      data: DateTime.now(),
+      categoriaId:
+          (aporte ? categoriaAporteCaixinha : categoriaResgateCaixinha).id,
+      valor: valor,
+      tipo: aporte ? TipoLancamento.despesa : TipoLancamento.receita,
+      descricao: '',
+      caixinhaId: caixinha.id,
+    ));
+    if (!mounted) return false;
+    if (repetidos.isEmpty) return true;
+
+    final usuario = AuthService().usuarioId;
+    return confirmarRepetido(
+      context,
+      titulo: aporte
+          ? 'Já teve um aporte igual hoje'
+          : 'Já teve um resgate igual hoje',
+      existentes: [
+        for (final l in repetidos) descreverLancamento(l, usuarioAtual: usuario),
+      ],
+    );
   }
 
   Future<void> _abrirMovimentacao(Caixinha caixinha, {required bool aporte}) async {
@@ -143,10 +193,13 @@ class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
       ),
     );
 
-    if (confirmou != true) return;
+    if (confirmou != true || !mounted || _movimentando) return;
 
     final valor = double.parse(valorController.text.replaceAll(',', '.'));
+    setState(() => _movimentando = true);
     try {
+      if (!await _podeMovimentar(caixinha, valor, aporte: aporte)) return;
+
       if (aporte) {
         await _caixinhaService.aportar(
           caixinha: caixinha,
@@ -173,13 +226,15 @@ class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
           SnackBar(content: Text('Erro: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _movimentando = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<Caixinha?>(
-      stream: _caixinhaService.caixinhaStream(widget.caixinhaId),
+      stream: _caixinhaStream,
       builder: (context, snapshot) {
         final caixinha = snapshot.data;
 
@@ -260,8 +315,9 @@ class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () =>
-                          _abrirMovimentacao(caixinha, aporte: true),
+                      onPressed: _movimentando
+                          ? null
+                          : () => _abrirMovimentacao(caixinha, aporte: true),
                       icon: Icon(Icons.add),
                       label: Text('Aportar'),
                     ),
@@ -269,7 +325,7 @@ class _CaixinhaDetalheScreenState extends State<CaixinhaDetalheScreen> {
                   SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: caixinha.saldoAtual <= 0
+                      onPressed: _movimentando || caixinha.saldoAtual <= 0
                           ? null
                           : () => _abrirMovimentacao(caixinha, aporte: false),
                       icon: Icon(Icons.remove),

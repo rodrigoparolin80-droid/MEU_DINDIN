@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/categoria.dart';
 import '../models/lancamento.dart';
+import '../repetidos.dart';
 import '../services/categoria_service.dart';
 import '../services/lancamento_service.dart';
+import '../../auth/services/auth_service.dart';
 import '../../recorrentes/models/lancamento_fixo.dart';
 import '../../recorrentes/services/lancamento_fixo_service.dart';
 import '../../shared/utils/upper_case_text_formatter.dart';
+import '../../shared/widgets/aviso_repetido.dart';
 
 class LancamentoFormScreen extends StatefulWidget {
   final DateTime? dataInicial;
@@ -132,7 +135,30 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
     }
   }
 
+  /// Confere se já existe lançamento igual no grupo e, se existir, pergunta.
+  /// Devolve false quando é pra voltar ao formulário sem salvar.
+  Future<bool> _podeSalvar(Lancamento lancamento) async {
+    final existente = widget.existente;
+    if (existente != null && !mudouParaRepeticao(existente, lancamento)) {
+      return true;
+    }
+
+    final repetidos = await _lancamentoService.repetidos(lancamento);
+    if (!mounted) return false;
+    if (repetidos.isEmpty) return true;
+
+    final usuario = AuthService().usuarioId;
+    return confirmarRepetido(
+      context,
+      titulo: 'Parece que já foi lançado',
+      existentes: [
+        for (final l in repetidos) descreverLancamento(l, usuarioAtual: usuario),
+      ],
+    );
+  }
+
   Future<void> _salvar() async {
+    if (_salvando) return; // toque duplo no Salvar
     if (!_formKey.currentState!.validate()) return;
 
     if (_categoriaId == null) {
@@ -144,18 +170,28 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
 
     final valor = double.parse(_valorController.text.replaceAll(',', '.'));
     final existente = widget.existente;
+    final lancamento = existente == null
+        ? Lancamento.novo(
+            data: _data,
+            categoriaId: _categoriaId!,
+            valor: valor,
+            tipo: _tipo,
+            descricao: _descricaoController.text.trim(),
+            fixoId: _origemFixoSelecionada?.id,
+          )
+        : existente.copyWith(
+            data: _data,
+            categoriaId: _categoriaId,
+            valor: valor,
+            tipo: _tipo,
+            descricao: _descricaoController.text.trim(),
+          );
 
     setState(() => _salvando = true);
     try {
+      if (!await _podeSalvar(lancamento)) return;
+
       if (existente == null) {
-        final lancamento = Lancamento.novo(
-          data: _data,
-          categoriaId: _categoriaId!,
-          valor: valor,
-          tipo: _tipo,
-          descricao: _descricaoController.text.trim(),
-          fixoId: _origemFixoSelecionada?.id,
-        );
         await _lancamentoService.criar(lancamento);
 
         final origemFixo = _origemFixoSelecionada;
@@ -166,16 +202,7 @@ class _LancamentoFormScreenState extends State<LancamentoFormScreen> {
           );
         }
       } else {
-        await _lancamentoService.atualizar(
-          existente.id,
-          existente.copyWith(
-            data: _data,
-            categoriaId: _categoriaId,
-            valor: valor,
-            tipo: _tipo,
-            descricao: _descricaoController.text.trim(),
-          ),
-        );
+        await _lancamentoService.atualizar(existente.id, lancamento);
       }
 
       if (mounted) Navigator.of(context).pop(true);
