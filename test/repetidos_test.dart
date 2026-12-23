@@ -53,11 +53,37 @@ void main() {
       expect(ehRepetido(novo, existente), isTrue);
     });
 
-    test('outro dia, outro valor ou outro tipo não repete', () {
+    test('mesma descrição e valor repete em outro dia do mês', () {
+      for (final tipo in TipoLancamento.values) {
+        expect(
+          ehRepetido(
+            _lancamento(
+              data: DateTime(2026, 12, 23),
+              descricao: 'Mercado',
+              tipo: tipo,
+            ),
+            _lancamento(id: 'a', tipo: tipo),
+          ),
+          isTrue,
+        );
+      }
+    });
+
+    test('em outro dia, com outra descrição ou em outro mês, não repete', () {
       expect(
-        ehRepetido(_lancamento(data: DateTime(2026, 12, 11)), existente),
+        ehRepetido(
+          _lancamento(data: DateTime(2026, 12, 11), descricao: 'PADARIA'),
+          existente,
+        ),
         isFalse,
       );
+      expect(
+        ehRepetido(_lancamento(data: DateTime(2027, 1, 10)), existente),
+        isFalse,
+      );
+    });
+
+    test('outro valor ou outro tipo não repete', () {
       expect(ehRepetido(_lancamento(valor: 50.01), existente), isFalse);
       expect(
         ehRepetido(_lancamento(tipo: TipoLancamento.receita), existente),
@@ -151,6 +177,14 @@ void main() {
     expect(ehRepetido(_lancamento(caixinhaId: 'viagem'), aporte), isTrue);
     expect(ehRepetido(_lancamento(caixinhaId: 'casa'), aporte), isFalse);
     expect(ehRepetido(_lancamento(), aporte), isFalse);
+    // guardar o mesmo valor em outro dia é normal
+    expect(
+      ehRepetido(
+        _lancamento(caixinhaId: 'viagem', data: DateTime(2026, 12, 17)),
+        aporte,
+      ),
+      isFalse,
+    );
   });
 
   test('mudouParaRepeticao: trocar só a categoria não conta', () {

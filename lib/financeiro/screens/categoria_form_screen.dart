@@ -97,7 +97,7 @@ class _CategoriaFormScreenState extends State<CategoriaFormScreen> {
             tipo: widget.tipo,
             cor: _cor,
             icone: icone.isEmpty ? '📌' : icone,
-            ordem: DateTime.now().millisecondsSinceEpoch,
+            ordem: ordemParaNovaCategoria(DateTime.now()),
           )
         : existente.copyWith(
             nome: _nomeController.text.trim(),

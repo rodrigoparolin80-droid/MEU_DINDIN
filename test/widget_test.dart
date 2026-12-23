@@ -59,6 +59,16 @@ void main() {
     expect(c.ordem, 50);
   });
 
+  test('ordemParaNovaCategoria cabe no integer e vem depois das padrão', () {
+    final ordem = ordemParaNovaCategoria(DateTime(2026, 12, 23, 10));
+    expect(ordem, lessThanOrEqualTo(2147483647));
+    expect(ordem, greaterThan(99));
+    expect(
+      ordemParaNovaCategoria(DateTime(2026, 12, 23, 11)),
+      greaterThan(ordem),
+    );
+  });
+
   test('Lancamento: fixo_id só vai no toMap quando existe', () {
     final avulso = Lancamento.novo(
       data: DateTime(2026, 11, 11),

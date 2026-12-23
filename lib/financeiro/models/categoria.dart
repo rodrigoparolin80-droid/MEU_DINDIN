@@ -61,6 +61,12 @@ class Categoria {
   }
 }
 
+/// Ordem de uma categoria criada pelo usuário: depois das padrão (até 99) e na
+/// sequência em que foram criadas. Vai em segundos porque a coluna `ordem` é
+/// `integer`, e em milissegundos o número não cabe (o banco recusa o insert).
+int ordemParaNovaCategoria(DateTime agora) =>
+    agora.millisecondsSinceEpoch ~/ 1000;
+
 /// Categorias padrão para pré-popular
 final categoriasReceitaPadrao = [
   Categoria(
