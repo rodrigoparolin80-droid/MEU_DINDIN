@@ -29,13 +29,15 @@ Estado em 2026-12-19. O app roda no Supabase (Windows) com `flutter analyze` sem
 
 ```bash
 flutter pub get                                  # install dependencies
-flutter run -d <device>                          # run (list devices with `flutter devices`)
+flutter run -d <device> --dart-define-from-file=supabase.json   # run (list devices with `flutter devices`)
 flutter analyze                                  # lint/static analysis (flutter_lints)
 flutter test                                     # run all tests
 flutter test test/widget_test.dart               # run one test file
 flutter test --plain-name "<test name>"          # run one test by name
-flutter build apk|appbundle|web|windows          # release builds
+flutter build apk|appbundle|web|windows --dart-define-from-file=supabase.json   # release builds
 ```
+
+**Always pass `--dart-define-from-file=supabase.json` to `flutter run` and `flutter build`.** `supabase.json` (repo root, git-ignored, never commit it) holds the Supabase URL and publishable key; without the flag the app opens on the "Falta configurar o Supabase" screen, and if the file is missing the command fails. `flutter analyze` and `flutter test` do not need it. F5 in VS Code already passes it (`.vscode/launch.json`).
 
 The dev machine is Windows. The analyzer excludes `android/`, `ios/`, `web/`, `windows/`, `macos/`, and `linux/`, so only Dart under `lib/` and `test/` is linted.
 
@@ -44,7 +46,7 @@ The dev machine is Windows. The analyzer excludes `android/`, `ios/`, `web/`, `w
 ## Supabase setup
 
 1. Create a project at supabase.com. In **Project Settings → API** copy the project URL and the **publishable** key (`sb_publishable_...`; the legacy `anon` JWT also works). **Never** put the `service_role` / secret key in the app.
-2. Paste both into [lib/config/supabase_config.dart](lib/config/supabase_config.dart). While they are still the `COLE_AQUI_...` placeholders, `main.dart` shows a "configure o Supabase" screen instead of crashing. The publishable key is safe to commit; security comes from RLS, not from hiding it.
+2. Copy [supabase.exemplo.json](supabase.exemplo.json) to `supabase.json` (git-ignored) and paste both there. [lib/config/supabase_config.dart](lib/config/supabase_config.dart) reads them with `String.fromEnvironment`; while they are missing or still the `COLE_AQUI_...` placeholders, `main.dart` shows a "configure o Supabase" screen instead of crashing. The publishable key is not a secret (security comes from RLS); it stays out of the code so that people who clone the repo do not end up using the owner's database.
 3. SQL Editor → run [supabase/schema.sql](supabase/schema.sql) once, whole file (tables, RLS policies, default-category seeding trigger, group functions, caixinha RPCs, Realtime publication) — **new installs only**. An existing database (schema v2) instead runs [supabase/migracao_grupos.sql](supabase/migracao_grupos.sql) (idempotent, keeps all data) and, if still missing, `migracao_contas_variaveis.sql`. If a much older schema was run, drop those tables first — the commented `drop` lines are at the top of `schema.sql`.
 4. **Authentication → Sign In / Providers**: enable **Anonymous sign-ins** (the only login the UI uses). For testing e-mail/password, turn off "Confirm email".
 5. Android release builds need `<uses-permission android:name="android.permission.INTERNET"/>` in `android/app/src/main/AndroidManifest.xml` (debug builds have it automatically).
@@ -68,7 +70,7 @@ Feature-first layout under `lib/<feature>/{models,screens,services}`:
 - `app/` — `AppShell`, the post-login navigation shell (see below). No models/services.
 - `grupos/` — `Grupo`/`MembroGrupo`/`CodigoConvite` models; `GrupoService` (see "Grupos" below); screens `GruposScreen` (my families, create / join by code, rename for admins), `GrupoDetalheScreen` (rename, invite code, members and roles, leave, delete); widget `BarraGrupo` (slim strip under the visitor warning with the active family; tap opens the switcher sheet).
 - `auth/` — `AuthService` (wraps Supabase Auth); screens `LoginScreen` (e-mail/senha + "Entrar como visitante"), `CriarContaScreen` (cadastro normal, or `vincular: true` to turn the current visitor into an e-mail account **keeping the same user id, so all data stays**), `RecuperarSenhaScreen` (two steps, by 6-digit code, no deep link); `validadores.dart` (e-mail/senha validators); widgets `AvisoVisitante` (slim top strip shown by `AppShell` while the user is anonymous) and `sairDaConta(context)` (logout with confirmation — a visitor is warned that data is lost and offered "Criar conta").
-- `config/` — `supabase_config.dart`: URL/key constants and the global `supabase` getter (`Supabase.instance.client`).
+- `config/` — `supabase_config.dart`: URL/key read from `supabase.json` at build time, and the global `supabase` getter (`Supabase.instance.client`).
 - `financeiro/` — `Lancamento` and `Categoria` models; `LancamentoService` and `CategoriaService`; screens for a single lançamento (`LancamentoFormScreen`) and for managing categories (`CategoriasScreen`, `CategoriaFormScreen`).
 - `dashboard/` — `DashboardScreen`: month navigator (tap the month label for a year+month picker dialog), balance, and the transaction list for the selected month.
 - `recorrentes/` — `LancamentoFixo` (recurring income **or** expense template, e.g. salário, aluguel, internet), `LancamentoFixoService`, and screens `LancamentosFixosScreen`/`LancamentoFixoFormScreen`, both parameterized by `TipoLancamento` rather than duplicated per direction.

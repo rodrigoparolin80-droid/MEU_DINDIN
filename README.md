@@ -36,16 +36,16 @@ App **gratuito e de código aberto** para organizar as finanças pessoais e da f
 
 ### 3. Configurar o app
 
-Abra [`lib/config/supabase_config.dart`](lib/config/supabase_config.dart) e coloque a URL e a chave **publishable** do **seu** projeto.
+Copie o arquivo [`supabase.exemplo.json`](supabase.exemplo.json) com o nome `supabase.json`, na mesma pasta, e coloque nele a URL e a chave **publishable** do **seu** projeto.
 
-> O repositório pode trazer a URL e a chave de quem o publicou. Troque pelas suas para não usar o banco de outra pessoa.
+> O `supabase.json` está no `.gitignore`: fica só no seu computador e não vai para o GitHub.
 > **Nunca** coloque a chave `service_role` (secreta) no app. A chave publishable é feita para ficar no app: quem protege os dados é o RLS do banco.
 
 ### 4. Rodar
 
 ```bash
 flutter pub get
-flutter run -d windows     # ou: flutter devices para ver as opções
+flutter run -d windows --dart-define-from-file=supabase.json     # ou: flutter devices para ver as opções
 ```
 
 Outros comandos úteis:
@@ -53,8 +53,10 @@ Outros comandos úteis:
 ```bash
 flutter analyze            # análise estática
 flutter test               # testes (rodam sem internet e sem Supabase)
-flutter build apk          # ou appbundle | web | windows
+flutter build apk --dart-define-from-file=supabase.json     # ou appbundle | web | windows
 ```
+
+No VS Code, a tecla F5 já usa o `supabase.json` (veja [`.vscode/launch.json`](.vscode/launch.json)). Sem o `--dart-define-from-file=supabase.json`, o app abre só na tela "Falta configurar o Supabase".
 
 ## Recuperar senha
 
@@ -78,7 +80,7 @@ lib/
 ├── dashboard/    painel do mês
 ├── recorrentes/  contas fixas e de valor variável
 ├── caixinhas/    reservas com meta
-├── config/       URL e chave do Supabase
+├── config/       leitura da URL e da chave do Supabase
 └── shared/       erros e conversões de banco
 supabase/         schema.sql e migrações
 test/             testes dos modelos

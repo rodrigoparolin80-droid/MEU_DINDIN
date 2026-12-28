@@ -49,3 +49,6 @@ app.*.map.json
 
 # Saída de build do Gradle (Android)
 /android/build/
+
+# URL e chave do Supabase de quem roda o app (modelo: supabase.exemplo.json)
+/supabase.json

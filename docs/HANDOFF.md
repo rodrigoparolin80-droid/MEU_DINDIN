@@ -19,7 +19,7 @@ Resumo do que foi feito no ambiente local (branch `superbase`) para quem continu
 
 ## Regras que não podem ser quebradas
 
-- Nunca usar a chave `service_role` no app. A chave `sb_publishable_...` em `lib/config/supabase_config.dart` pode ficar no código (a segurança vem do RLS).
+- Nunca usar a chave `service_role` no app. A URL e a chave `sb_publishable_...` ficam no `supabase.json` (fora do git; modelo em `supabase.exemplo.json`), para quem clonar o projeto não usar o banco do dono. A segurança vem do RLS, não de esconder a chave.
 - Toda mudança de banco vira arquivo SQL em `supabase/` (idempotente), e `schema.sql` deve refletir o mesmo modelo.
 - Serviços sempre filtram pelo grupo ativo (`GrupoService().idAtivo`); em `categorias` o id se repete entre grupos, então todo update/delete/select por id também filtra `grupo_id`.
 - A lista de categorias padrão existe em dois lugares (`semear_categorias` no SQL e `categoriasReceitaPadrao`/`categoriasDespesaPadrao` no Dart): mudar um exige mudar o outro.
@@ -40,7 +40,7 @@ Resumo do que foi feito no ambiente local (branch `superbase`) para quem continu
 
 ```bash
 flutter pub get
-flutter run -d <dispositivo>   # flutter devices lista os disponíveis
+flutter run -d <dispositivo> --dart-define-from-file=supabase.json   # flutter devices lista os disponíveis
 flutter analyze
 flutter test
 ```

@@ -2,19 +2,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Dados do projeto Supabase.
 ///
-/// Onde pegar: Supabase > Project Settings > API (ou o botão "Connect").
-/// - url: "Project URL"  (https://xxxx.supabase.co)
-/// - chavePublica: "publishable key" (sb_publishable_...) ou a "anon public"
+/// Os valores NÃO ficam no código: vêm do arquivo `supabase.json`, na raiz do
+/// projeto, que não vai para o GitHub (está no .gitignore). Para criar, copie
+/// `supabase.exemplo.json` com o nome `supabase.json` e preencha:
+/// - SUPABASE_URL: "Project URL"  (https://xxxx.supabase.co)
+/// - SUPABASE_CHAVE_PUBLICA: "publishable key" (sb_publishable_...) ou a
+///   "anon public"
 ///
-/// A chave pública pode ficar no app: quem protege os dados é o RLS do banco.
-/// NUNCA coloque aqui a "service_role" / "secret key".
+/// Onde pegar: Supabase > Project Settings > API (ou o botão "Connect").
+/// Rodar e gerar o app sempre com `--dart-define-from-file=supabase.json`; no
+/// VS Code, o .vscode/launch.json já faz isso. Sem ele, o app abre na tela
+/// que avisa que falta configurar.
+///
+/// A chave pública fica dentro do app gerado, e tudo bem: quem protege os
+/// dados é o RLS do banco. NUNCA use a "service_role" / "secret key".
 class SupabaseConfig {
-  static const String url = 'https://dzvstcnurbyhsgdrvgnt.supabase.co';
+  static const String url = String.fromEnvironment('SUPABASE_URL');
   static const String chavePublica =
-      'sb_publishable_5RhyGHJgPWHKTx0yAXP6eg_mCEu58ZL';
+      String.fromEnvironment('SUPABASE_CHAVE_PUBLICA');
 
   static bool get estaPendente =>
-      url.startsWith('COLE_AQUI') || chavePublica.startsWith('COLE_AQUI');
+      _faltaPreencher(url) || _faltaPreencher(chavePublica);
+
+  static bool _faltaPreencher(String valor) =>
+      valor.isEmpty || valor.startsWith('COLE_AQUI');
 }
 
 /// Atalho para o cliente do Supabase (só use depois do Supabase.initialize).

@@ -114,8 +114,9 @@ class ConfigPendenteApp extends StatelessWidget {
           child: Center(
             child: Text(
               'Falta configurar o Supabase.\n\n'
-              'Abra lib/config/supabase_config.dart e preencha a URL do '
-              'projeto e a chave pública.',
+              'Copie supabase.exemplo.json com o nome supabase.json, preencha '
+              'a URL e a chave pública e rode de novo com '
+              '--dart-define-from-file=supabase.json.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16),
             ),
